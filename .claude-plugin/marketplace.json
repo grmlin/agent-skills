@@ -1,0 +1,15 @@
+{
+  "name": "grmlin",
+  "owner": {
+    "name": "grmlin"
+  },
+  "description": "Personal Claude Code plugin with the /ticket workflow and its skills.",
+  "plugins": [
+    {
+      "name": "grmlin",
+      "source": "./",
+      "description": "The /ticket workflow (orchestrator, implementer, change-reviewer) plus the tdd and diagnose skills.",
+      "category": "engineering"
+    }
+  ]
+}

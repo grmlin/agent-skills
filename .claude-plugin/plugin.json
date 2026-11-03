@@ -1,0 +1,14 @@
+{
+  "name": "grmlin",
+  "version": "1.0.0",
+  "description": "The /ticket workflow (orchestrator, implementer, change-reviewer) plus the tdd and diagnose skills.",
+  "author": {
+    "name": "grmlin"
+  },
+  "repository": "https://github.com/grmlin/agent-skills",
+  "license": "MIT",
+  "skills": [
+    "./skills/tdd",
+    "./skills/diagnose"
+  ]
+}

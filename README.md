@@ -4,11 +4,11 @@ Personal Claude Code plugin `grmlin`: a GitHub-issue-driven workflow with subage
 
 | Part | Name in Claude Code | Use |
 | --- | --- | --- |
-| `commands/ticket.md` | `/grmlin:ticket <nr> [--go] [--small \| --spike \| --decision] [--in-place]` | Orchestrator: works in an isolated worktree by default (`~/.worktrees/<repo>/…`, or reuses an active Orca/Herdr worktree), checks evidence, clears open questions, plans, delegates task-by-task, has each reviewed, commits, opens a PR (or posts spike findings). Writes no code itself. |
+| `commands/ticket.md` | `/grmlin:ticket <nr> [--go] [--small \| --spike \| --decision] [--in-place]` | Orchestrator: works in an isolated worktree by default (`~/.worktrees/<repo>/…` from `origin/<default-branch>`, or reuses an active Orca/Herdr worktree), checks evidence, clears open questions, plans, delegates task-by-task, has each reviewed, commits, opens a PR (or posts spike findings). Writes no code itself. |
 | `commands/issue.md` | `/grmlin:issue [idea]` | Inspects code/data briefly, drafts a structured GitHub issue (`Goal`, `Context / Evidence`, `Acceptance criteria`, `Open questions`, `Depends on`), and creates it via `gh`. |
-| `commands/setup.md` | `/grmlin:setup` | Audits a repo against the current plugin version (`AGENTS.md`, `CLAUDE.md`, `.claude/workflow.md`, issue template, hygiene) and opens a setup/migration PR. |
-| `commands/review-pr.md` | `/grmlin:review-pr <pr>` | Optional read-only PR review via `change-reviewer`. For colleagues' PRs or manual PRs — not needed for PRs already built by `/grmlin:ticket`. |
-| `agents/implementer.md` | `grmlin:implementer` | Implements exactly one assigned task. Never commits. |
+| `commands/setup.md` | `/grmlin:setup [--audit-only] [--in-place]` | Audits a repo against the current plugin version (`AGENTS.md`, `CLAUDE.md`, `.claude/workflow.md`, issue template, hygiene, squash-merged worktrees) and opens a setup/migration PR. |
+| `commands/review-pr.md` | `/grmlin:review-pr <pr>` | Optional read-only PR review via `change-reviewer` (reads exact PR files via `FETCH_HEAD` and reports CI checks). For colleagues' PRs or manual PRs — not needed for PRs already built by `/grmlin:ticket`. |
+| `agents/implementer.md` | `grmlin:implementer` | Implements exactly one assigned task inside the assigned worktree. Never commits. |
 | `agents/change-reviewer.md` | `grmlin:change-reviewer` | Reviews a diff against acceptance criteria with fresh eyes, without knowing the reasoning behind the plan. |
 | `skills/tdd` | `grmlin:tdd` | Test-first discipline: red → green → tidy new code in vertical slices at named seams. |
 | `skills/diagnose` | `grmlin:diagnose` | Bug, flake, visual and performance diagnosis: red feedback loop first, then hypotheses, then a test-first fix. |
@@ -17,7 +17,7 @@ Personal Claude Code plugin `grmlin`: a GitHub-issue-driven workflow with subage
 
 - **`AGENTS.md`** is the single source of truth for project context, architecture rules, conventions and verification commands (works with Claude Code, Codex, Antigravity and other tools).
 - **`CLAUDE.md`** contains a single line: `@AGENTS.md` (zero drift, Windows-safe).
-- **`.claude/workflow.md`** holds only the process profile for `/grmlin:ticket` (`profile_version: 2`): models per area, `Read first` map, test/fixture deltas, PR/commit overrides and optional visual check command. It does **not** repeat rules from `AGENTS.md`. Format: [`docs/workflow-profile.md`](docs/workflow-profile.md).
+- **`.claude/workflow.md`** holds only the process profile for `/grmlin:ticket` (`<!-- profile_version: 2 -->`): models per area, `Read first` map, worktree bootstrap/overrides, test/fixture deltas, PR/commit overrides and optional visual check command. It does **not** repeat rules from `AGENTS.md`. Format: [`docs/workflow-profile.md`](docs/workflow-profile.md).
 - **GitHub is the single source of truth for issues and status** (milestones, parent issues with tasklists, PR bodies for results and manual/device checks). No bookkeeping PRs to mirror issues in `tasks/todo.md`.
 
 A repo must not keep its own `.claude/commands/ticket.md`, `.claude/agents/implementer.md`, `.claude/agents/change-reviewer.md` or stale `.codex/agents/` copies — they drift. Run `/grmlin:setup` to onboard a new repo or migrate an existing one to v2.

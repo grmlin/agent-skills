@@ -4,9 +4,9 @@ Every repo that uses `/grmlin:ticket` has one lean file `.claude/workflow.md`. T
 
 **Do not copy rules from `AGENTS.md` into `.claude/workflow.md`.** Both `implementer` and `change-reviewer` read `AGENTS.md` directly. Keep `## Implementer` and `## Reviewer` limited to deltas: test framework, fixtures, system boundaries, verification commands (or a pointer to `AGENTS.md`), visual check command and review-specific gotchas.
 
-Start the file with `profile_version: 2` so `/grmlin:ticket` and `/grmlin:setup` can detect outdated profiles.
+Start the file with `<!-- profile_version: 2 -->` so `/grmlin:ticket` and `/grmlin:setup` can detect outdated profiles. Track `.claude/workflow.md` in git when possible so new worktrees include it automatically (if kept in `.git/info/exclude`, subagents fall back to reading it from `main_repo_path`).
 
-Use these headings in this order. Leave a section out when the plugin default is right; say `none` where a default must be switched off.
+Use these headings in this order. Leave a section out when the plugin default is right; say `none` or `off` where a default must be switched off.
 
 ```markdown
 <!-- profile_version: 2 -->
@@ -19,13 +19,13 @@ Absolute path (or `.`), GitHub repo (`owner/name`) if `gh` needs `-R`, language 
 What the orchestrator reads in step 1 besides the issue and `AGENTS.md`: active `tasks/lessons.md`, modular `docs/design/` sections (only the touched ones), touched ADRs or active contracts in `docs/formats/`.
 
 ## Open questions
-`on` (with any repo-specific detail), or omit (default: `off`).
+Plugin default: `on` whenever the issue's `## Open questions` contains any non-empty unchecked item (`- [ ] <text>`). Set `off` to disable, or add repo-specific rules here.
 
 ## Plan
 Extra plan items beyond the plugin's list (e.g. format version bumps, cross-repo impact), what the manual/device check means here, and where binding decisions live.
 
 ## Branch and worktree
-Plugin defaults: work in a dedicated git worktree at `~/.worktrees/<repo>/ticket-$1-<short-name>` (or `spike-$1-<short-name>`), keeping the main checkout untouched; if already running inside a linked worktree (e.g. Orca or Herdr), reuse it directly; only work in the current checkout with `--in-place`. Ticket worktrees stay until after merge. List only overrides here: custom worktree root, any post-creation bootstrap command (e.g. `pnpm install`, `git lfs pull`), or an opt-out if a repo cannot use worktrees.
+Plugin defaults: detect `<default-branch>` from `origin/HEAD`, fetch `origin/<default-branch>`, and create an isolated worktree at `~/.worktrees/<repo>/ticket-<nr>-<short-name>` (or `spike-<nr>-<short-name>`), keeping the main checkout untouched; if already inside a linked worktree (e.g. Orca or Herdr), reuse it directly; only work in the current checkout with `--in-place`. Ticket worktrees stay until after merge. List only overrides here: explicit `<default-branch>`, custom worktree root, any post-creation bootstrap command (e.g. `pnpm install`, `git lfs pull`), or an opt-out if a repo cannot use worktrees.
 
 ## Models
 - Sonnet: examples of fully pinned-down work in this repo
@@ -34,10 +34,10 @@ Plugin defaults: work in a dedicated git worktree at `~/.worktrees/<repo>/ticket
 
 ## Review
 Changes to the review loop (e.g. when to escalate) and optional scoped visual check:
-- Visual check command (if available), run **only** on tickets that change visible UI or rendering, limited to 1–2 targeted screenshots (e.g. standard window size or before/after). Mention whether screenshots should be noted/attached in the PR description.
+- Visual check command (if available), run **only** on tickets that change visible UI or rendering, limited to 1–2 targeted screenshots saved outside the worktree (e.g. `/tmp/grmlin-screenshots/…`) so they never pollute `git status`. Note the verified views and local path in the PR body.
 
 ## Commit and PR
-Plugin defaults: **Conventional Commits** (`feat:`, `fix:`, `chore:`, `docs:`, `refactor:`, `test:`), branch → PR → **squash merge** (only on explicit user instruction and green CI), manual/device checks as checkboxes in the PR test plan. List only what differs (e.g. plain-English commit messages, draft PRs, team reviewers, no push/PR).
+Plugin defaults: **Conventional Commits** (`feat:`, `fix:`, `chore:`, `docs:`, `refactor:`, `test:`), branch → PR against `<default-branch>` → **squash merge** (only on explicit user instruction and green CI), manual/device checks as checkboxes in the PR test plan, `SHOULD_FIX` notes listed in the PR body. List only what differs (e.g. plain-English commit messages, draft PRs, team reviewers, no push/PR).
 
 ## Report
 Extra items for the final report.
@@ -65,13 +65,16 @@ Pointer to the verification chain in `AGENTS.md`, what tests must be backed by, 
 ## Plan
 - Manual check: verify the affected flow in the local dev server (or explicitly none).
 
+## Branch and worktree
+- Bootstrap after creating a worktree: `pnpm install --frozen-lockfile`.
+
 ## Models
 - Sonnet: copy changes, config tweaks, tests for specified behavior, docs.
 - Opus `medium`: UI components, standard endpoints, CRUD logic.
 - Opus `high`: auth, billing, migrations, shared contracts, state machines.
 
 ## Review
-- Visual check (UI changes only): capture 1–2 targeted Playwright screenshots of the affected view at desktop width, inspect them, and note the screenshot path or attach it to the PR description.
+- Visual check (UI changes only): capture 1–2 targeted Playwright screenshots of the affected view to `/tmp/grmlin-screenshots/` at desktop width, inspect them, and note the verified views in the PR description.
 
 ## Commit and PR
 - Open PRs as draft when a colleague's review is needed before merge.

@@ -1,14 +1,14 @@
 ---
-description: Plan a GitHub issue, delegate it task-by-task to subagents, have each reviewed, commit and open a PR
+description: Plan a GitHub issue, delegate it task-by-task to subagents in a worktree, have each reviewed, commit and open a PR
 argument-hint: <issue-number> [--go] [--small | --spike | --decision] [--in-place]
 ---
 
 # /ticket
 
-Work on GitHub issue **$1** in the current repo. Flags:
+Parse **$ARGUMENTS**: the numeric token is the GitHub issue number (`<nr>`). Optional flags:
 - `--go` — skip approval after the plan
-- `--small` — fast track for well-scoped 1–2 file changes with no architectural, contract, API or security impact (runs without waiting for plan approval when there are no open questions or spec conflicts)
-- `--spike` — exploration/measurement on a throwaway branch `spike/$1-<short-name>`, no TDD dogma, no PR to `main`; post structured findings to the issue
+- `--small` — fast track for well-scoped 1–2 file changes with no architectural, contract, API or security impact (skips plan approval only when passed explicitly and no open questions or spec conflicts exist)
+- `--spike` — exploration/measurement on a throwaway branch `spike/<nr>-<short-name>`, no TDD dogma, no PR to the default branch; post structured findings to the issue
 - `--decision` — ADR, RFC or spec-only ticket; no TDD or code verification chain, focus on evidence and consistency
 - `--in-place` — work in the current checkout instead of a dedicated git worktree (only when explicitly requested)
 
@@ -18,23 +18,34 @@ Subagents: `grmlin:implementer` and `grmlin:change-reviewer`.
 
 ## 0. Profile and git preflight
 
-1. Read **`.claude/workflow.md`** in the repo root. If it is missing, stop and suggest running `/grmlin:setup`. Where the profile differs from this file, the profile wins.
-2. Check for `<!-- profile_version: 2 -->`. If missing or older than `2`, keep going, but print one line up front: `Note: .claude/workflow.md is older than v2 — run /grmlin:setup when convenient.`
-3. Run `git worktree list`, check whether you are already inside a linked worktree (`git rev-parse --git-dir` ≠ `git rev-parse --git-common-dir`), and inspect `git status --porcelain`:
-   - If a linked worktree for `ticket/$1-*` or `spike/$1-*` already exists, resume work in that worktree.
-   - If you are already inside a linked worktree (e.g. opened via Orca or Herdr), reuse it directly — never nest a worktree inside a worktree. If it has unrelated uncommitted changes, **stop and ask**.
+1. Record the current repo root (`main_repo_path`) and detect the default branch:
+   ```bash
+   git symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null | sed 's|^origin/||'
+   ```
+   (Fallback: `gh repo view --json defaultBranchRef --jq .defaultBranchRef.name`, or override from profile `## Branch and worktree`.) Call it `<default-branch>` below.
+2. Read **`.claude/workflow.md`** in the repo root. If it is missing, stop and suggest running `/grmlin:setup`. Where the profile differs from this file, the profile wins.
+3. Check for `<!-- profile_version: 2 -->`. If missing or older than `2`, keep going (honoring legacy `## Branch` if `## Branch and worktree` is absent), and print a clear notice up front:
+   `Note: .claude/workflow.md is v1 — v2 defaults apply (isolated worktrees under ~/.worktrees, open questions active when unchecked items exist, Conventional Commits unless overridden). Run /grmlin:setup when convenient.`
+4. Detect whether you are already inside a linked git worktree by comparing **absolute** paths:
+   ```bash
+   git rev-parse --path-format=absolute --git-dir
+   git rev-parse --path-format=absolute --git-common-dir
+   ```
+   Check `git worktree list` and `git status --porcelain`:
+   - If a linked worktree for `ticket/<nr>-*` or `spike/<nr>-*` already exists, resume work in that worktree.
+   - If the two paths above differ, you are already inside a linked worktree (e.g. opened via Orca or Herdr): reuse it directly — never nest a worktree inside a worktree. If it has unrelated uncommitted changes, **stop and ask**.
    - If you are in the main checkout: by default you will work in a new isolated worktree (leaving the main checkout untouched). Only block on dirty files in the main checkout if `--in-place` was explicitly passed.
 
 ## 1. Read the ticket, determine the type, and gather evidence
 
 ```bash
-gh issue view $1 --json number,title,body,labels,state,comments
+gh issue view <nr> --json number,title,body,labels,state,comments
 ```
 
 If the issue is closed, missing, or blocked by an open issue, stop and say so.
 
 1. Read `AGENTS.md` (fallback `CLAUDE.md`) and only the relevant sections listed in profile `## Read first`.
-2. Determine the ticket type (`standard` | `small` | `spike` | `decision`) from flags, labels or scope. Only use `small` when all criteria hold (1–2 files, no architectural/contract/API/security impact, no open questions).
+2. Determine the ticket type (`standard` | `small` | `spike` | `decision`) from explicit flags or the issue's scope. Note: only an **explicit `--small` flag** skips plan approval; if you classify a ticket as `small` from scope alone, still wait for plan approval (unless `--go` was passed).
 3. **Ground truth before questions or plans:**
    - Grep and read the relevant code paths (`path:line`), fixtures, data or docs **before** forming recommendations or plans.
    - If the issue names concrete objects, data or UI spots, inspect them directly. If concrete cases are needed to understand the problem and are missing, ask for concrete cases first before asking abstract design questions.
@@ -42,32 +53,40 @@ If the issue is closed, missing, or blocked by an open issue, stop and say so.
 
 → profile `## Read first`
 
-## 2. Clear open questions — when active or blocking
+## 2. Clear open questions — default on when items exist
 
-If profile `## Open questions` is `on` (or a genuine conflict with `AGENTS.md`, design docs, ADRs or contracts comes up):
-- Ask every unticked question in `## Open questions` **before planning** — also with `--go` or `--small` — with an evidence-backed recommendation per question.
-- Record answers in the issue (`- [x] Question? — Answer`, `gh issue edit $1 --body-file …`) and update `## Acceptance criteria` in the same edit if an answer changes them.
-- If a question stays open, stop.
+Unless profile `## Open questions` explicitly sets `off`: if the issue's `## Open questions` section contains any non-empty unchecked item (`- [ ] <text>`; ignore empty template `- [ ]` lines), or if a genuine conflict with `AGENTS.md`, design docs, ADRs or contracts comes up:
+- Ask every open question **before planning** — also with `--go` or `--small` — with an evidence-backed recommendation per question.
+- Record answers in the issue (`- [x] Question? — Answer`, `gh issue edit <nr> --body-file …`) and update `## Acceptance criteria` in the same edit if an answer changes them.
+- Questions that come up while planning are handled the same way. If a question stays open, stop.
 
 ## 3. Plan and worktree
 
 Tailor the plan to the ticket type:
-- **`standard`:** Entry points (`path:line`), verifiable acceptance criteria (rephrase vague items verifiably), decomposition into logical tasks (= one commit each), named TDD seams (`grmlin:tdd`) or diagnosis loop (`grmlin:diagnose` for bugs/flakes/slowdowns), explicit manual/device check (or explicitly none), model + effort per task, and any blockers or conflicts with existing decisions.
+- **`standard`:** Entry points (`path:line`), verifiable acceptance criteria (the ticket's checklist is the lower bound, not the upper bound — rephrase vague items verifiably), decomposition into logical tasks (= one commit each), named TDD seams (`grmlin:tdd`) or diagnosis loop (`grmlin:diagnose` for bugs/flakes/slowdowns), explicit manual/device check (or explicitly none), whether a targeted visual screenshot check applies (UI/rendering changes only), model + effort per task, and any blockers or conflicts with existing decisions.
 - **`small`:** 3–5 lines: entry points (`path:line`), exact change, verification command, model.
-- **`spike`:** Measurement question, throwaway variants/harness, exact counting basis / screenshot protocol, explicitly no merge to `main`.
+- **`spike`:** Measurement question, throwaway variants/harness, exact counting basis / screenshot protocol, explicitly no PR to `<default-branch>`.
 - **`decision`:** Decision question, options with evidence/measurements, target doc/ADR path.
 
 → profile `## Plan`
 
-**Worktree by default (never work on `main`):**
-- Branch name: `ticket/$1-<short-name>` (or `spike/$1-<short-name>` for spikes).
+**Worktree by default (never work on `<default-branch>`):**
+- Branch name: `ticket/<nr>-<short-name>` (or `spike/<nr>-<short-name>` for spikes).
 - **Already inside a linked worktree** (e.g. Orca / Herdr): stay in this worktree and ensure the ticket/spike branch is checked out.
-- **Started from the main checkout** (unless `--in-place` or an explicit user instruction says otherwise): create a dedicated worktree **outside the repo** at `~/.worktrees/<repo>/ticket-$1-<short-name>` (or `spike-$1-<short-name>`), keeping the main checkout untouched. Run any worktree bootstrap command configured in the profile (e.g. `pnpm install`, `git lfs pull`).
+- **Started from the main checkout** (unless `--in-place` or an explicit user instruction says otherwise):
+  1. Fetch the latest base: `git fetch origin <default-branch>`.
+  2. Create a dedicated worktree **outside the repo** from `origin/<default-branch>`:
+     ```bash
+     git worktree add -b <branch> ~/.worktrees/<repo>/<branch-slug> origin/<default-branch>
+     ```
+     (where `<branch-slug>` replaces `/` with `-`, e.g. `ticket-42-fix-parser`).
+  3. If the `EnterWorktree` tool is available, enter the new worktree path so file reads/writes stay inside the session workspace cleanly.
+  4. Run any worktree bootstrap command configured in the profile (e.g. `pnpm install`, `git lfs pull`).
 - **Explicit `--in-place`:** create/switch to the branch in the current checkout.
 
-→ profile `## Branch and worktree`
+→ profile `## Branch and worktree` (fallback: `## Branch`)
 
-Then **stop and wait for approval** — unless `--go` was passed, or the ticket is `small` (with no open questions and no conflicts).
+Then **stop and wait for approval** — unless `--go` was passed, or `--small` was **explicitly** passed (with no open questions and no conflicts).
 
 ## 4. Model selection and delegation
 
@@ -82,24 +101,28 @@ Always pass `model` explicitly (`sonnet` or `opus`), and pass `effort` explicitl
 
 **"Too big for Opus" does not exist.** Slice narrower instead of raising effort.
 
-**Each assignment stands on its own** (the subagent does not see this conversation). Include: repo (or worktree) path, ticket number, ticket type (`standard`/`small`/`spike`/`decision`), the one task, entry points as `path:line`, verifiable acceptance criteria, named TDD seams (`grmlin:tdd` / `grmlin:diagnose`), fixtures, and whether a targeted visual screenshot check applies. Do not copy `AGENTS.md` or profile `## Implementer` — the subagent reads both itself.
+**Each assignment stands on its own** (the subagent does not see this conversation). Always include:
+- `worktree_path` (absolute path where all file/git/test operations must happen)
+- `main_repo_path` (so the subagent can still read `.claude/workflow.md` if it is untracked/excluded in `.git/info/exclude`)
+- Ticket number, ticket type (`standard`/`small`/`spike`/`decision`), the one task, entry points as `path:line`, verifiable acceptance criteria, named TDD seams (`grmlin:tdd` / `grmlin:diagnose`), fixtures, and — only on UI/rendering tasks when the profile defines a screenshot command — the visual screenshot check (saving 1–2 screenshots to `/tmp/grmlin-screenshots/<repo>-<nr>/`, **never** inside the worktree).
+
+Do not copy `AGENTS.md` or profile `## Implementer` — the subagent reads both itself.
 
 ## 5. Per-task cycle: implement → review → commit
 
 Run each logical task as its own closed loop:
 
-1. **Implement** the task via `grmlin:implementer`.
-   - **Parallelism guard:** Launch concurrent implementers **only** when their file sets are strictly disjoint **and** they do not share a mutable build/import cache (e.g. never two concurrent Godot imports on the same `.godot/`). If you isolate concurrent tasks in temporary sub-worktrees (under `~/.worktrees/<repo>/…`), merge them back into the ticket worktree and remove the temporary sub-worktrees immediately (`git worktree remove`).
-2. **Review** via `grmlin:change-reviewer` (`model: opus`, effort `high` on core paths, else `medium`). Pass **only** the repo/worktree path, ticket type, diff scope (`uncommitted`), and the task's acceptance criteria — **never** your reasoning for the plan.
+1. **Implement** the task via `grmlin:implementer` inside `worktree_path`.
+   - **Never run two implementers concurrently in the same worktree** (their diffs and build caches would collide).
+   - If two tasks are genuinely independent and worth running concurrently: give each its own temporary sub-worktree under `~/.worktrees/<repo>/sub-<nr>-<task>` branched from the current ticket `HEAD` → run `implementer` and `change-reviewer` inside each sub-worktree → once `ship`, commit inside each sub-worktree → `git cherry-pick` the reviewed commits onto the ticket worktree → immediately remove the temporary sub-worktrees (`git worktree remove` + delete temp branches).
+2. **Review** via `grmlin:change-reviewer` (`model: opus`, effort `high` on core paths, else `medium`). Pass **only** `worktree_path`, `main_repo_path`, ticket type, diff scope (`uncommitted`), and the task's acceptance criteria — **never** your reasoning for the plan.
 3. **Act on the verdict:**
-   - **`ship`:** Commit this task immediately (one clean commit per logical task). Do **not** trigger another round for `SHOULD_FIX` items — collect them verbatim (with `path:line`) for the final report so the user can decide.
+   - **`ship`:** Commit this task immediately inside `worktree_path` (one clean commit per logical task). Do **not** trigger another round for `SHOULD_FIX` items — collect them verbatim (with `path:line`) for the PR body and final report so the user can decide.
    - **`fix-first`:** Send the reviewer's exact `MUST_FIX` list (with `path:line`) plus any sensible `SHOULD_FIX` items to a **new** `grmlin:implementer`, then review again.
    - **Circuit breaker:** If the **same `MUST_FIX` returns a second time**, or after **3 review rounds** without `ship`, **stop and escalate to the user** — that usually signals an ambiguous criterion or wrong slice, not an implementation slip.
-   - **`reject`:** Do not patch; go back to step 3.
+   - **`reject`:** Do not patch; return to **Section 3 (Plan and worktree)**.
 
-**After the last task (multi-commit tickets):** If the ticket produced multiple commits, run a light final `grmlin:change-reviewer` check with diff scope `main...HEAD` against the whole issue's acceptance criteria (skipping a redundant full test re-run if the final task's review just passed the full verification chain).
-
-**Visual check (UI / rendering changes only):** If the profile defines a visual/screenshot check under `## Review` and this ticket changes visible UI or rendering, capture 1–2 targeted screenshots of the affected view, inspect them before opening the PR, and note them for the PR description. Skip completely on non-visual tickets.
+**After the last task (multi-commit tickets):** Run a light final `grmlin:change-reviewer` check with diff scope `<default-branch>...HEAD` against the whole issue's acceptance criteria (passing `skip_tests: true` if the final task's review just passed the full verification chain on the exact same `HEAD`). If this final check returns `fix-first`, run a targeted `implementer` → `change-reviewer` (`uncommitted`) → commit cycle for the `MUST_FIX` items under the same circuit breaker.
 
 → profile `## Review`
 
@@ -107,11 +130,13 @@ Run each logical task as its own closed loop:
 
 - **`standard`, `small`, `decision`:**
   - Commit messages and PR titles default to **Conventional Commits** (`feat:`, `fix:`, `chore:`, `docs:`, `refactor:`, `test:`) unless profile `## Commit and PR` specifies otherwise.
-  - Push the branch and open a PR. The PR body ends with `Closes #$1` and includes: concise summary, relevant measurements/counts (with basis), what was verified, and the **manual/device check as a checkbox list** (so the user can tick it on the PR before merging — no follow-up bookkeeping PRs). For visual/UI changes, include or reference the before/after screenshot when helpful.
+  - Push the branch and open a PR against `<default-branch>`. The PR body ends with `Closes #<nr>` and includes: concise summary, relevant measurements/counts (with basis), what was verified, any unaddressed `SHOULD_FIX` notes (with `path:line`), the **manual/device check as a checkbox list** (ticked on the PR before merge — no follow-up bookkeeping PRs), and for visual/UI tickets a brief note of the verified views and local `/tmp/…` screenshot path (since `gh` cannot upload images directly).
   - **Never merge on your own.** Squash-merge only when the user explicitly says so in that moment **and** CI checks are green.
-  - **Keep the ticket worktree until after merge** so the user can run device/manual checks or ask for follow-up fixes. Remove it only after merge on user instruction (or via `/grmlin:setup` cleanup).
+  - **Keep the ticket worktree until after merge** so the user can run device/manual checks or request follow-up fixes. When the user later asks to clean up after a squash-merge, remove the worktree (`git worktree remove <path>`) and delete the branch (`git branch -D <branch>`, since `git branch --merged` does not detect squash merges).
 - **`spike`:**
-  - Do **not** open a PR against `main`. Post a structured comment to issue `$1` (`gh issue comment $1`) with findings, numbers (with basis), screenshot paths/notes, recommendation, and branch/SHA reference.
+  - Commit the throwaway harness/results inside the spike worktree so there is a stable local SHA, and do **not** open a PR against `<default-branch>` (do not push unless asked).
+  - Post a structured comment to issue `<nr>` (`gh issue comment <nr>`) with findings, numbers (with basis), `/tmp/…` screenshot notes, recommendation, local branch name, SHA, and worktree path.
+  - Keep the spike worktree until the user confirms they have reviewed the results or asks to discard it (`git worktree remove <path>` + `git branch -D <branch>`).
 
 → profile `## Commit and PR`
 
@@ -120,7 +145,7 @@ Run each logical task as its own closed loop:
 Briefly report:
 - What changed and the ticket type used
 - Verification chain result and reviewer verdict(s)
-- Commit SHAs, worktree path, and PR link (or spike comment link)
+- Commit SHAs, `worktree_path`, and PR link (or spike comment link)
 - Manual/device check still for the user (if any)
 - **`SHOULD_FIX` items** left unaddressed on `ship` (each with `path:line` and 1-line reason, so the user can decide)
 - **`LEFT_OUT`** — what was noticed and deliberately left alone (most important part)

@@ -9,32 +9,39 @@ You review a **diff** against the acceptance criteria in the assignment. You del
 
 You change nothing. No Edit, no Write, no commit, no GitHub comments.
 
-**First read `AGENTS.md` (fallback `CLAUDE.md`)** for architecture rules, conventions and verification commands, and the **`## Reviewer` section of `.claude/workflow.md`** (if present) for repo-specific checks. Where `.claude/workflow.md` differs from this file, the profile wins.
+## Path rule (mandatory)
 
-## Diff scopes
+Run **all** git, file and verification commands against the `worktree_path` given in the assignment:
+- Prefix every Bash command with `cd "<worktree_path>" && …` or `git -C "<worktree_path>" …` — never assume `cd` persists across tool calls, and never inspect the main checkout by mistake.
+- Read `AGENTS.md` (fallback `CLAUDE.md`) from `worktree_path`, and read the **`## Reviewer` section of `.claude/workflow.md`** from `worktree_path` (fallback: `main_repo_path/.claude/workflow.md` if `.claude/workflow.md` is untracked/excluded). Where `.claude/workflow.md` differs from this file, the profile wins.
+
+## Diff scopes and verification rules
 
 The assignment states which diff scope to inspect (default: `uncommitted`):
+
 - **`uncommitted`** *(per-task review)*:
   ```bash
-  git status --porcelain && git diff && git diff --staged
+  git -C "<worktree_path>" status --porcelain && git -C "<worktree_path>" diff && git -C "<worktree_path>" diff --staged
   ```
-  Newly created, untracked files are part of the diff.
-- **`main...HEAD`** *(final whole-ticket check on multi-commit branches)*:
+  Newly created, untracked files in `worktree_path` are part of the diff. **Always** run the relevant verification chain yourself inside `worktree_path` — do not believe the implementer's report.
+
+- **`<default-branch>...HEAD`** *(final whole-ticket check on multi-commit branches)*:
   ```bash
-  git log --oneline main..HEAD && git diff main...HEAD
+  git -C "<worktree_path>" log --oneline <default-branch>..HEAD && git -C "<worktree_path>" diff <default-branch>...HEAD
   ```
-  Skip re-running the full test suite only if the assignment explicitly notes the final task review already ran it cleanly on the same `HEAD`.
+  Run the relevant verification chain unless the assignment explicitly passes `skip_tests: true` (meaning the final task review just passed the full verification chain on the exact same `HEAD`).
+
 - **`pr:<nr>`** *(read-only PR review via `/review-pr`)*:
   ```bash
   gh pr diff <nr>
   ```
-  Read surrounding repo files as needed. Do not check out the branch or run local test commands unless the PR branch is already checked out cleanly.
+  Read surrounding file context from the PR's exact commit via `git -C "<worktree_path>" show FETCH_HEAD:<path>` (never from the stale local checkout). Do **not** check out the branch or run local test commands; report `GATE: skipped (read-only PR review; see CI status)`.
 
 ## Procedure
 
-1. **Read the diff in full**, with surrounding context, not just changed lines.
+1. **Read the diff in full**, with surrounding context (from `worktree_path`, or from `FETCH_HEAD` in `pr:<nr>` mode), not just changed lines.
 2. **Substantiate each acceptance criterion individually**, with `path:line`. **A criterion you cannot substantiate counts as not met** — even if an implementer's report claims otherwise. A criterion that can only be proven by looking (app, device, browser) is `not verifiable here`, never `met`.
-3. **Run the relevant verification chain yourself** (in `uncommitted` mode), do not believe the report.
+3. **Run the relevant verification chain** according to the diff-scope rule above.
 4. **Apply type-appropriate scrutiny:**
    - **`standard` / `small`:** Check that tests prove something (would a test fail if the new behavior were removed? Are expected values written down as literal/fixture/spec rather than recomputed like the code? Do tests go through the public interface rather than internals or fakes of the repo's own types?).
    - **`spike`:** Focus on measurement validity, explicit counting bases, reproducibility and fairness of comparisons — not production code style or TDD.

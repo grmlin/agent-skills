@@ -81,6 +81,11 @@ p3=$(cd "$p" && "$ticket" 42 -n)
 is "call from inside the worktree reuses it" "$p3" "$p"
 is "still exactly one worktree for the ticket" "$(git -C "$app" worktree list | grep -c ticket-42)" "1"
 
+p=$(cd "$app" && FAKE_ISSUE="OPEN Envelope: terminal identifiers for Rex restore" "$ticket" 43 --print)
+is "a long title is cut between words" "$(git -C "$p" branch --show-current)" "ticket/43-envelope-terminal-identifiers-for-rex"
+p=$(cd "$app" && FAKE_ISSUE="OPEN Supercalifragilisticexpialidociousandthensomemore" "$ticket" 44 --print)
+is "one overlong word is cut at 40" "$(git -C "$p" branch --show-current)" "ticket/44-supercalifragilisticexpialidociousandthe"
+
 # --- issue states -----------------------------------------------------------------
 out=$(cd "$app" && FAKE_ISSUE="CLOSED Old thing" "$ticket" 7 --print 2>&1)
 is "closed issue is refused" "$?" "1"

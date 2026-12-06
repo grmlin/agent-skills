@@ -91,9 +91,11 @@ worktree_of() {
 
 is_main_checkout() { [ "$(cd "$1" && pwd -P)" = "$(cd "$root" && pwd -P)" ]; }
 
+# At most 40 characters, cut between words rather than inside one.
 slugify() {
-  printf '%s' "$1" | tr '[:upper:]' '[:lower:]' |
-    LC_ALL=C sed 's/[^a-z0-9]\{1,\}/-/g; s/^-//; s/-$//' | cut -c1-40 | sed 's/-$//'
+  s=$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]' | LC_ALL=C sed 's/[^a-z0-9]\{1,\}/-/g; s/^-//; s/-$//')
+  [ ${#s} -le 40 ] || s=$(printf '%s' "$s" | cut -c1-41 | sed 's/-[^-]*$//' | cut -c1-40)
+  printf '%s' "$s"
 }
 
 # A profile the repo keeps out of git on purpose is missing in a new worktree.

@@ -9,7 +9,7 @@ Parse **$ARGUMENTS**: the numeric token is the GitHub PR number (`<pr>`).
 
 Perform a fresh-eyes, read-only review of GitHub PR **#<pr>** in the current repo.
 
-This command is for **colleagues' PRs** or **manual PRs**. It is **not** needed for PRs already built with `/grmlin:ticket` (those were reviewed task-by-task before committing).
+This command is for **colleagues' PRs** or **manual PRs**. It is **not** needed for PRs already built with `/grmlin:ticket` (those were already reviewed before the PR was opened).
 
 **Never modify repo files, never check out branches, and never post comments to GitHub** unless the user explicitly asks afterward.
 

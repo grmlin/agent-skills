@@ -33,7 +33,7 @@ Plugin defaults: detect `<default-branch>` from `origin/HEAD`, fetch `origin/<de
 - Opus `high` (core paths): areas that carry architectural or contract decisions
 
 ## Review
-Changes to the review loop (e.g. when to escalate) and optional scoped visual check:
+Plugin default: one final review of the whole ticket (`origin/<default-branch>...HEAD`); a task is reviewed on its own before its commit only if it is planned at Opus `high`, later tasks build on it, or the implementer reports deviations. List changes to the review loop here (e.g. always review per task, extra per-task triggers, when to escalate) and the optional scoped visual check:
 - Visual check command (if available), run **only** on tickets that change visible UI or rendering, limited to 1–2 targeted screenshots saved outside the worktree (e.g. `/tmp/grmlin-screenshots/…`) so they never pollute `git status`. Note the verified views and local path in the PR body.
 
 ## Commit and PR

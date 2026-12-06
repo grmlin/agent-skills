@@ -4,7 +4,7 @@ Personal Claude Code plugin `grmlin`: a GitHub-issue-driven workflow with subage
 
 | Part | Name in Claude Code | Use |
 | --- | --- | --- |
-| `commands/ticket.md` | `/grmlin:ticket <nr> [--go] [--small \| --spike \| --decision] [--in-place]` | Orchestrator: works in an isolated worktree by default (`~/.worktrees/<repo>/…` from `origin/<default-branch>`, or reuses an active Orca/Herdr worktree), checks evidence, clears open questions, plans, delegates task-by-task, has each reviewed, commits, opens a PR (or posts spike findings). Writes no code itself. |
+| `commands/ticket.md` | `/grmlin:ticket <nr> [--go] [--small \| --spike \| --decision] [--in-place]` | Orchestrator: works in an isolated worktree by default (`~/.worktrees/<repo>/…` from `origin/<default-branch>`, or reuses an active Orca/Herdr worktree), checks evidence, clears open questions, plans, delegates and commits task-by-task, has the whole ticket reviewed once at the end (single tasks only where the risk warrants it), opens a PR (or posts spike findings). Writes no code itself. |
 | `commands/issue.md` | `/grmlin:issue [idea]` | Inspects code/data briefly, drafts a structured GitHub issue (`Goal`, `Context / Evidence`, `Acceptance criteria`, `Open questions`, `Depends on`), and creates it via `gh`. |
 | `commands/setup.md` | `/grmlin:setup [--audit-only] [--in-place]` | Audits a repo against the current plugin version (`AGENTS.md`, `CLAUDE.md`, `.claude/workflow.md`, issue template, hygiene, squash-merged worktrees) and opens a setup/migration PR. |
 | `commands/review-pr.md` | `/grmlin:review-pr <pr>` | Optional read-only PR review via `change-reviewer` (reads exact PR files via the fetched commit SHA and reports CI checks). For colleagues' PRs or manual PRs — not needed for PRs already built by `/grmlin:ticket`. |
@@ -26,7 +26,7 @@ A repo must not keep its own `.claude/commands/ticket.md`, `.claude/agents/imple
 
 - **Planning and implementing are separate** — the orchestrator reads reports and keeps the overview instead of drowning in code edits.
 - **Implementing and reviewing are separate** — the reviewer does not know the reasoning behind the plan and so does not fall for it.
-- **Reviewing and committing are separate** — nothing lands before the reviewer says `ship`.
+- **Reviewing and shipping are separate** — task commits are local checkpoints; nothing is pushed or opened as a PR before the reviewer says `ship`. One review of the whole ticket is the default; a task is reviewed on its own only where the risk warrants it (core paths, tasks others build on, reported deviations).
 
 ## Install
 

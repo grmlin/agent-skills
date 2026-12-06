@@ -17,19 +17,19 @@ Run **all** git, file and verification commands against the `worktree_path` give
 
 ## Diff scopes and verification rules
 
-The assignment states which diff scope to inspect (default: `uncommitted`):
+The assignment states which diff scope to inspect:
 
-- **`uncommitted`** *(per-task review)*:
+- **`origin/<default-branch>...HEAD`** *(final review of the whole ticket — the normal case for `/ticket`)*:
+  ```bash
+  git -C "<worktree_path>" status --porcelain && git -C "<worktree_path>" log --oneline origin/<default-branch>..HEAD && git -C "<worktree_path>" diff origin/<default-branch>...HEAD
+  ```
+  The task commits on this branch have **not** been reviewed individually — you are the only review they get. Uncommitted or untracked leftovers in `worktree_path` are a finding (`MUST_FIX`): they are not part of the ticket but would distort the verification chain. **Always** run the relevant verification chain yourself inside `worktree_path` — do not believe the implementers' reports.
+
+- **`uncommitted`** *(per-task review before a commit, only for tasks the orchestrator flags)*:
   ```bash
   git -C "<worktree_path>" status --porcelain && git -C "<worktree_path>" diff && git -C "<worktree_path>" diff --staged
   ```
   Newly created, untracked files in `worktree_path` are part of the diff. **Always** run the relevant verification chain yourself inside `worktree_path` — do not believe the implementer's report.
-
-- **`origin/<default-branch>...HEAD`** *(final whole-ticket check on multi-commit branches)*:
-  ```bash
-  git -C "<worktree_path>" log --oneline origin/<default-branch>..HEAD && git -C "<worktree_path>" diff origin/<default-branch>...HEAD
-  ```
-  Run the relevant verification chain unless the assignment explicitly passes `skip_tests: true` (meaning the final task review just passed the full verification chain on the exact same `HEAD`).
 
 - **`pr:<nr>`** *(read-only PR review via `/review-pr`, with `pr_sha`)*:
   ```bash
@@ -59,7 +59,7 @@ Every `MUST_FIX` and `SHOULD_FIX` line **must** include `path:line — short rea
 VERDICT: ship | fix-first | reject
 CRITERIA: <criterion → met / not met / not verifiable here, with path:line, one per line>
 GATE: <command → result, one per line — or: skipped (reason)>
-MUST_FIX: <path:line — what must be fixed before commit — otherwise: nothing>
+MUST_FIX: <path:line — what must be fixed before this can ship — otherwise: nothing>
 SHOULD_FIX: <path:line — optional improvement, does not block ship — otherwise: nothing>
 SCOPE_CREEP: <changes without assignment — otherwise: none>
 ```

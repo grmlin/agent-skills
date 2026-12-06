@@ -1,5 +1,5 @@
 ---
-description: Plan a GitHub issue, delegate it task-by-task to subagents in a worktree, have each reviewed, commit and open a PR
+description: Plan a GitHub issue, delegate it task-by-task to subagents in a worktree, have the result reviewed, and open a PR
 argument-hint: <issue-number> [--go] [--small | --spike | --decision] [--in-place]
 ---
 
@@ -84,7 +84,7 @@ Unless profile `## Open questions` explicitly sets `off`: if the issue's `## Ope
 → profile `## Branch and worktree` (fallback: `## Branch`)
 
 Then tailor the plan to the ticket type (verifying entry points `path:line` inside `worktree_path`):
-- **`standard`:** Entry points (`path:line`), verifiable acceptance criteria (the ticket's checklist is the lower bound, not the upper bound — rephrase vague items verifiably), decomposition into logical tasks (= one commit each), named TDD seams (`grmlin:tdd`) or diagnosis loop (`grmlin:diagnose` for bugs/flakes/slowdowns), explicit manual/device check (or explicitly none), whether a targeted visual screenshot check applies (UI/rendering changes only), model + effort per task, and any blockers or conflicts with existing decisions.
+- **`standard`:** Entry points (`path:line`), verifiable acceptance criteria (the ticket's checklist is the lower bound, not the upper bound — rephrase vague items verifiably), decomposition into logical tasks (= one commit each), which tasks — if any — get a per-task review before their commit and why (default: none, one final review; see Section 5), named TDD seams (`grmlin:tdd`) or diagnosis loop (`grmlin:diagnose` for bugs/flakes/slowdowns), explicit manual/device check (or explicitly none), whether a targeted visual screenshot check applies (UI/rendering changes only), model + effort per task, and any blockers or conflicts with existing decisions.
 - **`small`:** 3–5 lines: entry points (`path:line`), exact change, verification command, model.
 - **`spike`:** Measurement question, throwaway variants/harness, exact counting basis / screenshot protocol, explicitly no PR to `<default-branch>`.
 - **`decision`:** Decision question, options with evidence/measurements, target doc/ADR path.
@@ -113,21 +113,29 @@ Always pass `model` explicitly (`sonnet` or `opus`), and pass `effort` explicitl
 
 Do not copy `AGENTS.md` or profile `## Implementer` — the subagent reads both itself.
 
-## 5. Per-task cycle: implement → review → commit
+## 5. Implement and commit per task, review once at the end
 
-Run each logical task as its own closed loop:
+Task commits are local checkpoints (the PR is squash-merged by default), not a sign-off. **Nothing is pushed and no PR is opened before the final review says `ship`.**
 
-1. **Implement** the task via `grmlin:implementer` inside `worktree_path`.
-   - **Never run two implementers concurrently in the same worktree** (their diffs and build caches would collide).
-   - If two tasks are genuinely independent and worth running concurrently: give each its own temporary sub-worktree under `~/.worktrees/<repo>/sub-<nr>-<task>` branched from the current ticket `HEAD` → run `implementer` and `change-reviewer` inside each sub-worktree → once `ship`, commit inside each sub-worktree → `git cherry-pick` the reviewed commits onto the ticket worktree → immediately remove the temporary sub-worktrees (`git worktree remove` + delete temp branches).
-2. **Review** via `grmlin:change-reviewer` (`model: opus`, effort `high` on core paths, else `medium`). Pass **only** `worktree_path`, `main_repo_path`, ticket type, diff scope (`uncommitted`), and the task's acceptance criteria — **never** your reasoning for the plan.
-3. **Act on the verdict:**
-   - **`ship`:** Commit this task immediately inside `worktree_path` (one clean commit per logical task). Do **not** trigger another round for `SHOULD_FIX` items — collect them verbatim (with `path:line`) for the PR body and final report so the user can decide.
-   - **`fix-first`:** Send the reviewer's exact `MUST_FIX` list (with `path:line`) plus any sensible `SHOULD_FIX` items to a **new** `grmlin:implementer`, then review again.
+1. **Implement and commit, one task after another.** For each task:
+   - Delegate it to `grmlin:implementer` inside `worktree_path`. **Never run two implementers concurrently in the same worktree** (their diffs and build caches would collide).
+   - If two tasks are genuinely independent and worth running concurrently: give each its own temporary sub-worktree under `~/.worktrees/<repo>/sub-<nr>-<task>` branched from the current ticket `HEAD` → run one `implementer` in each → commit inside each sub-worktree → `git cherry-pick` the commits onto the ticket worktree → immediately remove the temporary sub-worktrees (`git worktree remove` + delete temp branches).
+   - Read the report. **Commit the task** inside `worktree_path` (one commit per logical task) when it says `STATUS: done`, every command under `VERIFIED` passed and `DEVIATIONS` is `none` — unless the task needs a per-task review first (item 2 below).
+   - On `blocked` or `partial`: do not move on. Send the remainder to a **new** `grmlin:implementer`, or escalate to the user if it needs a decision.
+2. **Per-task review — only when warranted.** Have a task reviewed **before** committing it (diff scope `uncommitted`, the task's acceptance criteria) only if further tasks follow it **and** at least one of these holds:
+   - it is planned at Opus effort `high` (core paths, contracts, formats, migrations, security);
+   - later tasks build on it, so a flaw would carry through them;
+   - the implementer reports `DEVIATIONS`, or the report leaves real doubt that the task meets its criteria;
+   - profile `## Review` asks for it.
+
+   The last (or only) task never needs one — the final review covers it.
+3. **Final review — always.** After the last task is committed, run `grmlin:change-reviewer` with diff scope `origin/<default-branch>...HEAD` against the **whole issue's** acceptance criteria. The reviewer runs the verification chain itself.
+4. **Every review** goes to `grmlin:change-reviewer` with `model: opus`, effort `high` if the diff touches core paths, else `medium`. Pass **only** `worktree_path`, `main_repo_path`, ticket type, diff scope and the acceptance criteria — **never** your reasoning for the plan.
+5. **Act on the verdict:**
+   - **`ship`:** Per-task review → commit the task and continue. Final review → go to Section 6. Do **not** trigger another round for `SHOULD_FIX` items — collect them verbatim (with `path:line`) for the PR body and final report so the user can decide.
+   - **`fix-first`:** Send the reviewer's exact `MUST_FIX` list (with `path:line`) plus any sensible `SHOULD_FIX` items to a **new** `grmlin:implementer`, then review again with the same diff scope. After a per-task review the fix stays uncommitted for the re-review; after a final review, commit the fix as its own commit before re-running the final review.
    - **Circuit breaker:** If the **same `MUST_FIX` returns a second time**, or after **3 review rounds** without `ship`, **stop and escalate to the user** — that usually signals an ambiguous criterion or wrong slice, not an implementation slip.
    - **`reject`:** Do not patch; return to **Section 3 (Worktree and plan)**.
-
-**After the last task (multi-commit tickets):** Run a light final `grmlin:change-reviewer` check with diff scope `origin/<default-branch>...HEAD` against the whole issue's acceptance criteria (passing `skip_tests: true` if the final task's review just passed the full verification chain on the exact same `HEAD`). If this final check returns `fix-first`, run a targeted `implementer` → `change-reviewer` (`uncommitted`) → commit cycle for the `MUST_FIX` items under the same circuit breaker.
 
 → profile `## Review`
 
@@ -135,7 +143,7 @@ Run each logical task as its own closed loop:
 
 - **`standard`, `small`, `decision`:**
   - Commit messages and PR titles default to **Conventional Commits** (`feat:`, `fix:`, `chore:`, `docs:`, `refactor:`, `test:`) unless profile `## Commit and PR` specifies otherwise.
-  - Push the branch and open a PR against `<default-branch>`. The PR body ends with `Closes #<nr>` and includes: concise summary, relevant measurements/counts (with basis), what was verified, any unaddressed `SHOULD_FIX` notes (with `path:line`), the **manual/device check as a checkbox list** (ticked on the PR before merge — no follow-up bookkeeping PRs), and for visual/UI tickets a brief note of the verified views and local `/tmp/…` screenshot path (since `gh` cannot upload images directly).
+  - Once the final review says `ship`: push the branch and open a PR against `<default-branch>`. The PR body ends with `Closes #<nr>` and includes: concise summary, relevant measurements/counts (with basis), what was verified, any unaddressed `SHOULD_FIX` notes (with `path:line`), the **manual/device check as a checkbox list** (ticked on the PR before merge — no follow-up bookkeeping PRs), and for visual/UI tickets a brief note of the verified views and local `/tmp/…` screenshot path (since `gh` cannot upload images directly).
   - Check CI status after opening the PR (`gh pr checks <pr> --watch` if workflows exist, or check current status if none/long-running) and include the result in the final report; if a CI check fails, report the failure explicitly instead of claiming success.
   - **Never merge on your own.** Squash-merge only when the user explicitly says so in that moment **and** CI checks are green.
   - **Keep the ticket worktree until after merge** so the user can run device/manual checks or request follow-up fixes. When the user later asks to clean up after a squash-merge, remove the worktree (`git worktree remove <path>`) and delete the branch (`git branch -D <branch>`, since `git branch --merged` does not detect squash merges).

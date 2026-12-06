@@ -17,7 +17,7 @@ Work **exclusively** inside the `worktree_path` given in the assignment:
 ## Hard rules
 
 1. **No re-slicing.** If you notice a better split, an adjacent bug or an improvement: you do not implement it, you report it under `LEFT_OUT`.
-2. **Do not commit, do not push.** The orchestrator commits only after `change-reviewer` says `ship`.
+2. **Do not commit, do not push.** The orchestrator commits your task after reading your report; `change-reviewer` reviews the ticket before anything is pushed.
 3. **You do not sign off on your own work.** That is `change-reviewer`'s job. You run the verification chain and report honestly.
 4. **The smallest change that meets the criteria.** No refactoring of unrelated existing code, no reformatting of other people's lines, no new dependencies without an assignment.
 5. **Verification chain before the report.** Without a completed verification chain there is no report (unless the ticket type is `decision` or `spike` with its own verification protocol).

@@ -164,6 +164,18 @@ zero one"
 out=$(cd "$app" && GRMLIN_AGENT="pwd" "$ticket" 80 2>/dev/null)
 is "GRMLIN_AGENT sets the default agent" "$out" "$wt/ticket-80-start-claude"
 
+# --- asking on the terminal -------------------------------------------------------------------
+out=$(cd "$app" && printf '80\n\n' | "$ticket" --ask 2>&1)
+has "--ask names the repo" "$out" "app: ticket number: "
+is "--ask: number typed, agent left empty starts the default agent" "$(cat "$CLAUDE_LOG")" "$wt/ticket-80-start-claude|--continue"
+out=$(cd "$app" && printf '#80\nsh -c pwd\n' | "$ticket" --ask 2>/dev/null)
+is "--ask: a typed agent runs with its arguments" "$out" "$wt/ticket-80-start-claude"
+out=$(cd "$app" && printf 'pwd\n' | "$ticket" --ask 80 2>&1)
+has "--ask with a number only asks for the agent" "$out" "agent [claude]: "
+: >"$CLAUDE_LOG"
+(cd "$app" && printf '\n' | "$ticket" --ask >/dev/null 2>&1)
+is "--ask: nothing typed does nothing and is no error" "$? $(cat "$CLAUDE_LOG")" "0 "
+
 # --- ls --------------------------------------------------------------------------------------
 echo scratch >"$wt/ticket-80-start-claude/scratch"
 out=$(cd "$app" && FAKE_PR_LS="#12 OPEN" "$ticket" ls)
@@ -191,6 +203,11 @@ is "rm removes its branch" "$(git -C "$app" branch --list 'spike/81-*')" ""
 is "rm --force removes a dirty, unmerged worktree" "$([ -e "$wt/ticket-80-start-claude" ] && echo there || echo gone)" "gone"
 (cd "$app" && FAKE_PR_STATE=MERGED "$ticket" rm 50 2>/dev/null)
 is "rm leaves the remote branch alone" "$(git -C "$app" ls-remote --heads origin 'ticket/50-*' | wc -l | tr -d ' ')" "1"
+out=$(cd "$app" && printf '\n' | FAKE_PR_LS="no PR" "$ticket" rm --ask 2>&1)
+has "rm --ask shows the worktrees before asking" "$out" "ticket/82-codex-first"
+is "rm --ask: nothing typed removes nothing" "$([ -e "$wt/ticket-82-codex-first" ] && echo there || echo gone)" "there"
+(cd "$app" && printf '82\n' | FAKE_PR_STATE=MERGED "$ticket" rm --ask >/dev/null 2>&1)
+is "rm --ask removes the typed number" "$([ -e "$wt/ticket-82-codex-first" ] && echo there || echo gone)" "gone"
 out=$(cd "$app" && "$ticket" rm 999 2>&1)
 has "rm of an unknown ticket says so" "$out" "no ticket branch for #999 here"
 

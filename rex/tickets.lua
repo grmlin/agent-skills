@@ -2,7 +2,7 @@
 -- window of its own with a coding agent running in it.
 --
 -- Install: link this file beside ~/.config/rex/init.lua and add
---   require("tickets")
+--   pcall(require, "tickets")
 -- to init.lua, then run `rex config reload`. The actions appear in the command
 -- palette; bind keys with rex.bind("…", "ticket_start") if you like.
 --
@@ -58,11 +58,24 @@ local function target_dir(ctx, args)
   return dir
 end
 
-local function ask_number(args, title)
-  local nr = args.nr
+-- Ask with rex.ui. Returns the answer, or nil and what to do instead:
+-- "stop" when the person closed the prompt, "terminal" when Rex cannot show one
+-- — always the case when the action is run through `rex do` rather than from
+-- the app — and `ticket --ask` asks in the new window instead.
+local function prompt(ask, opts)
+  local answer, why = ask(opts)
+  if answer ~= nil then return answer end
+  if why == "cancelled" then return nil, "stop" end
+  if why == "unsupported" or why == "no_client" then return nil, "terminal" end
+  error("no answer to \"" .. opts.title .. "\": " .. tostring(why), 0)
+end
+
+-- The issue number from args or a prompt, digits only. nil plus "stop" or "terminal".
+local function number(args, title)
+  local nr, instead = args.nr, nil
   if nr == nil then
-    nr = rex.ui.input{ title = title, placeholder = "42" }
-    if nr == nil then return nil end -- cancelled or nobody answered
+    nr, instead = prompt(rex.ui.input, { title = title, placeholder = "42" })
+    if nr == nil then return nil, instead end
   end
   nr = tostring(nr):gsub("^%s*#?", ""):match("^(%d+)%s*$")
   if not nr then error("that is not an issue number", 0) end
@@ -73,19 +86,21 @@ local function start(ctx, args, spike)
   local dir = target_dir(ctx, args)
   local repo = repo_name(dir)
   local what = spike and "Spike" or "Ticket"
-  local nr = ask_number(args, what .. " in " .. repo .. ": issue number")
-  if not nr then return end
+  local argv = { TICKET }
 
+  local nr, instead = number(args, what .. " in " .. repo .. ": issue number")
+  if instead == "stop" then return end
   local agent = args.agent
-  if not agent then
-    agent = rex.ui.pick{ title = what .. " #" .. nr .. ": which agent?", items = AGENTS }
-    if not agent then return end -- cancelled or nobody answered
+  if nr and not agent then
+    agent, instead = prompt(rex.ui.pick, { title = what .. " #" .. nr .. ": which agent?", items = AGENTS })
+    if instead == "stop" then return end
   end
 
-  local argv = { TICKET, nr }
+  if instead == "terminal" then argv[#argv + 1] = "--ask" end
+  if nr then argv[#argv + 1] = nr end
   if spike then argv[#argv + 1] = "--spike" end
-  argv[#argv + 1] = agent
-  local spec = window("#" .. nr .. " " .. repo, dir, argv, false)
+  if agent then argv[#argv + 1] = agent end
+  local spec = window((nr and "#" .. nr or what:lower()) .. " " .. repo, dir, argv, false)
   if args.dry then return spec end
   return rex.session.new_window(spec)
 end
@@ -127,12 +142,12 @@ rex.action{
   run = function(ctx, args)
     local dir = target_dir(ctx, args)
     local repo = repo_name(dir)
-    local nr = ask_number(args, "Remove ticket worktree in " .. repo .. ": issue number")
-    if not nr then return end
-    local argv = { TICKET, "rm", nr }
+    local nr, instead = number(args, "Remove ticket worktree in " .. repo .. ": issue number")
+    if instead == "stop" then return end
+    local argv = { TICKET, "rm", nr or "--ask" }
     if args.spike then argv[#argv + 1] = "--spike" end
     if args.force then argv[#argv + 1] = "--force" end
-    local spec = window("rm #" .. nr .. " " .. repo, dir, argv, true)
+    local spec = window("rm " .. (nr and "#" .. nr .. " " or "") .. repo, dir, argv, true)
     if args.dry then return spec end
     return rex.session.new_window(spec)
   end,

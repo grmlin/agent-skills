@@ -62,11 +62,11 @@ ln -s "$PWD/scripts/ticket" ~/.local/bin/ticket
 
 ```sh
 ln -s "$PWD/rex/tickets.lua" ~/.config/rex/tickets.lua
-echo 'require("tickets")' >> ~/.config/rex/init.lua
+echo 'pcall(require, "tickets")' >> ~/.config/rex/init.lua   # pcall: a missing file must not break the rest of the config
 rex config reload
 ```
 
-They also run from a script: `rex do ticket_start nr=42 agent=codex`.
+They also run from a script: `rex do ticket_start nr=42 agent=codex`. Rex shows no prompts for actions run through `rex do`; what is missing is then asked in the new window (`ticket --ask`).
 
 Tests: `sh tests/ticket.test.sh`.
 

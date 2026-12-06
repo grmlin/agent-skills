@@ -13,6 +13,7 @@ Usage:
   ticket <nr> [--spike] --print             create or reuse the worktree, print its path
   ticket ls                                 list this repo's ticket worktrees
   ticket rm <nr> [--spike] [--force]        remove a ticket's worktree and local branch
+  ticket --ask | ticket rm --ask            ask for what is missing (number, agent) first
 
 Worktrees live in ~/.worktrees/<repo>/ticket-<nr>-<slug> (root: $GRMLIN_WORKTREES),
 on branch ticket/<nr>-<slug>, cut from origin/<default-branch> (override: $GRMLIN_BASE).
@@ -236,6 +237,13 @@ cmd_rm() {
   note "removed $branch${path:+ and $path}"
 }
 
+# Ask on the terminal. Nothing typed means: never mind.
+ask() {
+  printf '%s: ' "$1" >&2
+  read -r answer || answer=
+  [ -n "$answer" ] || [ -n "${2:-}" ] || exit 0
+}
+
 case "${1:-}" in
   "" | -h | --help | help)
     usage
@@ -247,15 +255,22 @@ case "${1:-}" in
     ;;
   rm | remove)
     shift
-    nr='' kind=ticket force=no
+    nr='' kind=ticket force=no asking=no
     for a in "$@"; do
       case $a in
         --force | -f) force=yes ;;
         --spike) kind=spike ;;
+        --ask) asking=yes ;;
         \#[0-9]* | [0-9]*) nr=${a#\#} ;;
         *) die "rm: unexpected argument: $a" ;;
       esac
     done
+    if [ "$asking" = yes ] && [ -z "$nr" ]; then
+      find_root
+      cmd_ls
+      ask "$repo: remove which $kind number"
+      nr=${answer#\#}
+    fi
     case $nr in
       "" | *[!0-9]*) die "rm: which ticket? (ticket rm <nr>)" ;;
     esac
@@ -263,10 +278,11 @@ case "${1:-}" in
     cmd_rm "$nr" "$kind" "$force"
     ;;
   *)
-    nr='' kind=ticket print_only=no
+    nr='' kind=ticket print_only=no asking=no
     while [ $# -gt 0 ]; do
       case $1 in
         --spike) kind=spike ;;
+        --ask) asking=yes ;;
         --print | -n) print_only=yes ;;
         \#[0-9]* | [0-9]*)
           [ -z "$nr" ] || break
@@ -276,6 +292,18 @@ case "${1:-}" in
       esac
       shift
     done
+    if [ "$asking" = yes ]; then
+      find_root
+      if [ -z "$nr" ]; then
+        ask "$repo: $kind number"
+        nr=${answer#\#}
+      fi
+      if [ $# -eq 0 ] && [ "$print_only" = no ]; then
+        ask "agent [${GRMLIN_AGENT:-claude}]" optional
+        # shellcheck disable=SC2086 # an agent may be typed with arguments
+        [ -z "$answer" ] || set -- $answer
+      fi
+    fi
     case $nr in
       "" | *[!0-9]*) die "which ticket? (ticket <nr>, see ticket --help)" ;;
     esac

@@ -1,87 +1,119 @@
 ---
-description: Plan a GitHub issue, delegate it to subagents, have it reviewed, commit and open a PR
-argument-hint: <issue-number> [--go]
+description: Plan a GitHub issue, delegate it task-by-task to subagents, have each reviewed, commit and open a PR
+argument-hint: <issue-number> [--go] [--small | --spike | --decision]
 ---
 
 # /ticket
 
-Work on issue **$1** in the repo of the current working directory. `--go` skips the approval after the plan.
+Work on GitHub issue **$1** in the current repo. Flags:
+- `--go` — skip approval after the plan
+- `--small` — fast track for well-scoped 1–2 file changes with no architectural, contract, API or security impact (runs without waiting for plan approval when there are no open questions or spec conflicts)
+- `--spike` — exploration/measurement on a throwaway branch `spike/$1-<short-name>`, no TDD dogma, no PR to `main`; post structured findings to the issue
+- `--decision` — ADR, RFC or spec-only ticket; no TDD or code verification chain, focus on evidence and consistency
 
-**Rule one: You plan and delegate. You write no code yourself.** Not even "just the one line". Every change to files goes through an `implementer`.
+**Rule one: You plan and delegate. You write no code yourself.** Not even "just the one line". Every change to files goes through `grmlin:implementer`.
 
-The subagents come with this plugin: `subagent_type` `grmlin:implementer` and `grmlin:change-reviewer`.
+Subagents: `grmlin:implementer` and `grmlin:change-reviewer`.
 
-## 0. Read the profile
+## 0. Profile and git preflight
 
-Read **`.claude/workflow.md`** in the repo root first. It holds everything specific to this repo: repo and language rules, what to read, extra plan items, models per area, commit and PR policy, and the sections for the implementer and the reviewer. **Where the profile says something different from this file, the profile wins.** Each step below ends with the profile section that extends or overrides it.
+1. Read **`.claude/workflow.md`** in the repo root. If it is missing, stop and suggest running `/grmlin:setup`. Where the profile differs from this file, the profile wins.
+2. Check for `<!-- profile_version: 2 -->`. If missing or older than `2`, keep going, but print one line up front: `Note: .claude/workflow.md is older than v2 — run /grmlin:setup when convenient.`
+3. Run `git status --porcelain` and check the current branch:
+   - If already on `ticket/$1-*` or `spike/$1-*`, resume there cleanly.
+   - If there are uncommitted changes unrelated to this ticket, **stop and ask** before touching anything (otherwise unrelated files pollute the reviewer's diff).
 
-If the profile is missing, stop and say so — do not guess the project rules.
-
-## 1. Read the ticket and the state
+## 1. Read the ticket, determine the type, and gather evidence
 
 ```bash
 gh issue view $1 --json number,title,body,labels,state,comments
 ```
 
-If the issue is closed or does not exist, stop and say so. If it is blocked by an open issue, stop and say so. Then read what the profile lists. → profile `## Read first`
+If the issue is closed, missing, or blocked by an open issue, stop and say so.
 
-## 2. Clear the open questions — only if the profile turns it on
+1. Read `AGENTS.md` (fallback `CLAUDE.md`) and only the relevant sections listed in profile `## Read first`.
+2. Determine the ticket type (`standard` | `small` | `spike` | `decision`) from flags, labels or scope. Only use `small` when all criteria hold (1–2 files, no architectural/contract/API/security impact, no open questions).
+3. **Ground truth before questions or plans:**
+   - Grep and read the relevant code paths (`path:line`), fixtures, data or docs **before** forming recommendations or plans.
+   - If the issue names concrete objects, data or UI spots, inspect them directly. If concrete cases are needed to understand the problem and are missing, ask for concrete cases first before asking abstract design questions.
+   - **Never recommend an option based on an unverified assumption.** State the counting basis for every number you cite; mark any unmeasured assumption explicitly as an assumption.
 
-If the profile's `## Open questions` turns this step on: an unticked question in the issue's `## Open questions` is a decision for the user, not for you. Ask **before you plan** — also with `--go` — with a recommendation per question. Record every answer in the issue (`- [x] Question? — Answer`, `gh issue edit $1 --body-file …`), and update the acceptance criteria in the same edit if an answer changes them. Without answers there is no plan. Questions that come up while planning are handled the same way.
+→ profile `## Read first`
 
-## 3. Plan — by reading, not by guessing
+## 2. Clear open questions — when active or blocking
 
-Grep and read the repo before you claim anything. The plan contains:
+If profile `## Open questions` is `on` (or a genuine conflict with `AGENTS.md`, design docs, ADRs or contracts comes up):
+- Ask every unticked question in `## Open questions` **before planning** — also with `--go` or `--small` — with an evidence-backed recommendation per question.
+- Record answers in the issue (`- [x] Question? — Answer`, `gh issue edit $1 --body-file …`) and update `## Acceptance criteria` in the same edit if an answer changes them.
+- If a question stays open, stop.
 
-- **Entry points as `path:line`** — no vague locations
-- **Verifiable acceptance criteria.** The ticket's checklist is the lower bound, not the upper bound. Anything not phrased verifiably, you rephrase verifiably.
-- **Decomposition:** Can the work be sliced into independent tasks? Which depend on each other?
-- **The TDD seams, named explicitly.** An unnamed seam is an untested seam. Name the skill `grmlin:tdd` in the assignment; for a bug, flaky test or slowdown, name `grmlin:diagnose` too.
-- **Manual check:** Does the change need a look by the user (running app, device, browser), or explicitly not? Both are answers, silence is not. Agents can build and test but cannot judge what they cannot see; a manual check is a step for the user, with what to look for.
-- **Model and effort per task** (step 4).
-- **Blockers and open decisions.** If the task touches something the repo's decisions, design reference or contracts specify differently, stop and ask. Silently reinterpreting decisions is the most expensive mistake.
-- → profile `## Plan` (extra items such as fixtures, formats, where decisions live)
+## 3. Plan and branch
 
-Create a branch if you are on `main`: `ticket/$1-<short-name>`. **Never work on `main`.** → profile `## Branch`
+Tailor the plan to the ticket type:
+- **`standard`:** Entry points (`path:line`), verifiable acceptance criteria (rephrase vague items verifiably), decomposition into logical tasks (= one commit each), named TDD seams (`grmlin:tdd`) or diagnosis loop (`grmlin:diagnose` for bugs/flakes/slowdowns), explicit manual/device check (or explicitly none), model + effort per task, and any blockers or conflicts with existing decisions.
+- **`small`:** 3–5 lines: entry points (`path:line`), exact change, verification command, model.
+- **`spike`:** Measurement question, throwaway variants/harness, exact counting basis / screenshot protocol, explicitly no merge to `main`.
+- **`decision`:** Decision question, options with evidence/measurements, target doc/ADR path.
 
-Then **stop and wait for approval** — unless `--go` was passed.
+→ profile `## Plan`
 
-## 4. Delegate
+Create the branch if on `main`: `ticket/$1-<short-name>` (or `spike/$1-<short-name>` for spikes). **Never work on `main`.** → profile `## Branch`
+
+Then **stop and wait for approval** — unless `--go` was passed, or the ticket is `small` (with no open questions and no conflicts).
+
+## 4. Model selection and delegation
 
 Model and effort per assignment:
+- **Sonnet:** fully pinned-down work with no design judgment (moving files, adding tests for specified behavior, entering texts, updating docs, exact wiring). Pass no `effort`.
+- **Opus, effort `medium`:** ordinary logic and UI needing judgment off the core paths.
+- **Opus, effort `high`:** core paths, contracts, formats, geometry/state machines, security, shaders, input, migrations, ADRs/design docs.
+- **When in doubt, one step up** — state the reason in the plan, otherwise use the lower step.
+- → profile `## Models`
 
-- **Sonnet** when the task is fully pinned down and contains no decision: moving files, adding tests for already specified behavior, entering texts, updating docs, wiring something exactly as specified.
-- **Opus, effort `medium`** for ordinary logic and UI that needs judgment but stays off the core paths.
-- **Opus, effort `high`** for the core paths, and anything touching the decisions, the design reference or a contract.
-- **When in doubt, one step up** — but the doubt is stated with reasons in the plan, otherwise the lower step applies.
-- → profile `## Models` (what counts as which in this repo)
+Always pass `model` explicitly (`sonnet` or `opus`), and pass `effort` explicitly on every Opus call.
 
-Pass the effort explicitly with the Agent tool's `effort` parameter on every Opus assignment; this file is the instruction that asks for it. Sonnet assignments get no `effort`.
+**"Too big for Opus" does not exist.** Slice narrower instead of raising effort.
 
-**"Too big for Opus" does not exist.** If a task is too big, it is sliced wrongly: slice narrower instead of switching the model or raising the effort.
+**Each assignment stands on its own** (the subagent does not see this conversation). Include: repo (or worktree) path, ticket number, ticket type (`standard`/`small`/`spike`/`decision`), the one task, entry points as `path:line`, verifiable acceptance criteria, named TDD seams (`grmlin:tdd` / `grmlin:diagnose`), fixtures, and whether a targeted visual screenshot check applies. Do not copy `AGENTS.md` or profile `## Implementer` — the subagent reads both itself.
 
-Independent assignments go out **in one message** so they run concurrently. Dependent ones one after another.
+## 5. Per-task cycle: implement → review → commit
 
-**Each assignment stands on its own** — the subagent does not see this conversation. The assignment must contain: repo (or worktree) path, ticket number, the one task, entry points as `path:line`, acceptance criteria, named TDD seams, the fixtures to use, and the project rules as far as they concern the task. The implementer reads the profile's `## Implementer` section itself; you do not need to copy it.
+Run each logical task as its own closed loop:
 
-## 5. Have it reviewed
+1. **Implement** the task via `grmlin:implementer`.
+   - **Parallelism guard:** Launch concurrent implementers **only** when their file sets are strictly disjoint **and** they do not share a mutable build/import cache (e.g. never two concurrent Godot imports on the same `.godot/`). If you isolate concurrent tasks in git worktrees, merge them back into the ticket branch and remove the worktrees immediately (`git worktree remove`) so no stale worktrees remain.
+2. **Review** via `grmlin:change-reviewer` (`model: opus`, effort `high` on core paths, else `medium`). Pass **only** the repo/worktree path, ticket type, diff scope (`uncommitted`), and the task's acceptance criteria — **never** your reasoning for the plan.
+3. **Act on the verdict:**
+   - **`ship`:** Commit this task immediately (one clean commit per logical task). Do **not** trigger another round for `SHOULD_FIX` items — collect them verbatim (with `path:line`) for the final report so the user can decide.
+   - **`fix-first`:** Send the reviewer's exact `MUST_FIX` list (with `path:line`) plus any sensible `SHOULD_FIX` items to a **new** `grmlin:implementer`, then review again.
+   - **Circuit breaker:** If the **same `MUST_FIX` returns a second time**, or after **3 review rounds** without `ship`, **stop and escalate to the user** — that usually signals an ambiguous criterion or wrong slice, not an implementation slip.
+   - **`reject`:** Do not patch; go back to step 3.
 
-Send `change-reviewer` off with **only** the repo (or worktree) path and the acceptance criteria — **not** with your reasoning for the plan. Fresh eyes are the point. Effort `high` when the diff touches a core path, otherwise `medium`.
+**After the last task (multi-commit tickets):** If the ticket produced multiple commits, run a light final `grmlin:change-reviewer` check with diff scope `main...HEAD` against the whole issue's acceptance criteria (skipping a redundant full test re-run if the final task's review just passed the full verification chain).
 
-On `fix-first`: `MUST_FIX` goes to a **new** `implementer` (model and effort as in step 4), then have it reviewed again. Do the `SHOULD_FIX` items too, unless one needs a decision. **Keep going until the reviewer says `ship`** — there is no round cap. Put it to the user only for a real decision (a conflict with the spec, the decisions or a contract), not because of the round count.
+**Visual check (UI / rendering changes only):** If the profile defines a visual/screenshot check under `## Review` and this ticket changes visible UI or rendering, capture 1–2 targeted screenshots of the affected view, inspect them before opening the PR, and note them for the PR description. Skip completely on non-visual tickets.
 
-On `reject`: do not patch, go back to step 3.
+→ profile `## Review`
 
-→ profile `## Review` (changes to this loop, e.g. which paths the reviewer gets or when to escalate, and extra steps after `ship`, e.g. a visual check you can do yourself)
+## 6. Push and PR (or spike findings)
 
-## 6. Commit and PR
+- **`standard`, `small`, `decision`:**
+  - Commit messages and PR titles default to **Conventional Commits** (`feat:`, `fix:`, `chore:`, `docs:`, `refactor:`, `test:`) unless profile `## Commit and PR` specifies otherwise.
+  - Push the branch and open a PR. The PR body ends with `Closes #$1` and includes: concise summary, relevant measurements/counts (with basis), what was verified, and the **manual/device check as a checkbox list** (so the user can tick it on the PR before merging — no follow-up bookkeeping PRs). For visual/UI changes, include or reference the before/after screenshot when helpful.
+  - **Never merge on your own.** Squash-merge only when the user explicitly says so in that moment **and** CI checks are green.
+- **`spike`:**
+  - Do **not** open a PR against `main`. Post a structured comment to issue `$1` (`gh issue comment $1`) with findings, numbers (with basis), screenshot paths/notes, recommendation, and branch/SHA reference.
 
-Only when the reviewer says `ship`. One commit per logical task. Commit messages and the PR title follow the profile; without a rule there, follow the style of `git log --format=%s -20`. Then push the branch and open a PR. The PR body ends with `Closes #$1` — GitHub only recognizes `closes`, `fixes` and `resolves` — and a test plan with what was verified and what was not, including the manual check for the user.
-
-**Never merge on your own.** Merge (squash) only when the user explicitly says so in that moment.
-
-→ profile `## Commit and PR` (language, ticking the plan, CI, or no push/PR at all)
+→ profile `## Commit and PR`
 
 ## 7. Report
 
-Briefly: what was changed, result of the verification chain, the reviewer's verdict, commit SHAs, PR link, the manual check the user still has to do (if any), and **what you left out**. What was left out is the most important part. → profile `## Report`
+Briefly report:
+- What changed and the ticket type used
+- Verification chain result and reviewer verdict(s)
+- Commit SHAs and PR link (or spike comment link)
+- Manual/device check still for the user (if any)
+- **`SHOULD_FIX` items** left unaddressed on `ship` (each with `path:line` and 1-line reason, so the user can decide)
+- **`LEFT_OUT`** — what was noticed and deliberately left alone (most important part)
+
+→ profile `## Report`

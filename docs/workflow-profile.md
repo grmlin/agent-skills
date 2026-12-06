@@ -1,46 +1,87 @@
 # The workflow profile `.claude/workflow.md`
 
-Every repo that uses `/grmlin:ticket` has one file `.claude/workflow.md`. It holds only what is specific to that repo; the process itself lives in this plugin (`commands/ticket.md`, `agents/implementer.md`, `agents/change-reviewer.md`). Where the profile says something different from the plugin, the profile wins.
+Every repo that uses `/grmlin:ticket` has one lean file `.claude/workflow.md`. The process lives in this plugin; project context, architecture rules, conventions and verification commands live once in **`AGENTS.md`** (with `CLAUDE.md` containing `@AGENTS.md`). Where the profile says something different from the plugin, the profile wins.
 
-The orchestrator reads the whole profile. The `implementer` reads only `## Implementer`, the `change-reviewer` only `## Reviewer`, so those two sections must stand on their own.
+**Do not copy rules from `AGENTS.md` into `.claude/workflow.md`.** Both `implementer` and `change-reviewer` read `AGENTS.md` directly. Keep `## Implementer` and `## Reviewer` limited to deltas: test framework, fixtures, system boundaries, verification commands (or a pointer to `AGENTS.md`), visual check command and review-specific gotchas.
 
-Use these headings, in this order. Leave a section out when the plugin default is right; say "none" where a default must be switched off.
+Start the file with `profile_version: 2` so `/grmlin:ticket` and `/grmlin:setup` can detect outdated profiles.
+
+Use these headings in this order. Leave a section out when the plugin default is right; say `none` where a default must be switched off.
 
 ```markdown
+<!-- profile_version: 2 -->
 # Workflow profile
 
 ## Repo
-Absolute path, GitHub repo (`owner/name`) if `gh` needs `-R`, language rules (what is English, what is German).
+Absolute path (or `.`), GitHub repo (`owner/name`) if `gh` needs `-R`, language rules (e.g. English code/GitHub, German docs — omit if all English).
 
 ## Read first
-What the orchestrator reads in step 1 besides the issue: plans, decisions, design references, contracts — and when.
+What the orchestrator reads in step 1 besides the issue and `AGENTS.md`: active `tasks/lessons.md`, modular `docs/design/` sections (only the touched ones), touched ADRs or active contracts in `docs/formats/`.
 
 ## Open questions
-`on` with any repo-specific detail, or leave the section out (default: off).
+`on` (with any repo-specific detail), or omit (default: `off`).
 
 ## Plan
-Extra plan items beyond the plugin's list (fixtures, formats, effect on other repos …), what the manual check means here (running app, device, browser), and where decisions live.
+Extra plan items beyond the plugin's list (e.g. format version bumps, cross-repo impact), what the manual/device check means here, and where binding decisions live.
 
 ## Branch
-Only if different from `ticket/$1-<short-name>` on a branch (e.g. a worktree, same branch name in a second repo).
+Only if different from `ticket/$1-<short-name>` (and `spike/$1-<short-name>` for spikes).
 
 ## Models
 - Sonnet: examples of fully pinned-down work in this repo
 - Opus `medium`: ordinary logic and UI here
-- Opus `high` (core paths): the areas that carry decisions
+- Opus `high` (core paths): areas that carry architectural or contract decisions
 
 ## Review
-Changes to the review loop (which repos or paths the reviewer gets, when to escalate) and extra steps after `ship`, e.g. a visual check the orchestrator does itself.
+Changes to the review loop (e.g. when to escalate) and optional scoped visual check:
+- Visual check command (if available), run **only** on tickets that change visible UI or rendering, limited to 1–2 targeted screenshots (e.g. standard window size or before/after). Mention whether screenshots should be noted/attached in the PR description.
 
 ## Commit and PR
-Only what differs from the plugin: commit language, ticking a plan in `tasks/`, waiting for CI, no push or PR without a request, merge rules.
+Plugin defaults: **Conventional Commits** (`feat:`, `fix:`, `chore:`, `docs:`, `refactor:`, `test:`), branch → PR → **squash merge** (only on explicit user instruction and green CI), manual/device checks as checkboxes in the PR test plan. List only what differs (e.g. plain-English commit messages, draft PRs, team reviewers, no push/PR).
 
 ## Report
-Extra items for the report.
+Extra items for the final report.
 
 ## Implementer
-Test framework and how to run one suite, what new logic needs tests, fixtures and captures, the system boundaries a test may fake, feedback loops for `diagnose`, the verification chain (commands), the project rules most easily broken, what goes under `MANUAL_CHECK`.
+Test framework and single-test command, fixtures/captures, system boundaries a test may fake, feedback loops for `diagnose`, pointer to the verification chain in `AGENTS.md`, what goes under `MANUAL_CHECK`, and any implementer-only gotchas. Do not duplicate rules from `AGENTS.md`.
 
 ## Reviewer
-The verification chain (commands), what tests must be backed by, the project rules to check as a list.
+Pointer to the verification chain in `AGENTS.md`, what tests must be backed by, and any reviewer-only checks. Do not duplicate rules from `AGENTS.md`.
+```
+
+## Minimal example (typical team / work repo)
+
+```markdown
+<!-- profile_version: 2 -->
+# Workflow profile
+
+## Repo
+`acme/web-app` — English everywhere.
+
+## Read first
+- `tasks/lessons.md` (if present)
+- Relevant files under `docs/adr/`
+
+## Plan
+- Manual check: verify the affected flow in the local dev server (or explicitly none).
+
+## Models
+- Sonnet: copy changes, config tweaks, tests for specified behavior, docs.
+- Opus `medium`: UI components, standard endpoints, CRUD logic.
+- Opus `high`: auth, billing, migrations, shared contracts, state machines.
+
+## Review
+- Visual check (UI changes only): capture 1–2 targeted Playwright screenshots of the affected view at desktop width, inspect them, and note the screenshot path or attach it to the PR description.
+
+## Commit and PR
+- Open PRs as draft when a colleague's review is needed before merge.
+
+## Implementer
+- Verification chain: see `AGENTS.md` (`pnpm check`).
+- Single test: `pnpm test <file>`.
+- Fake only HTTP clients, clock and filesystem; never internal modules.
+
+## Reviewer
+- Verification chain: see `AGENTS.md` (`pnpm check`).
+- Reject tests that mock internal services or assert implementation details.
 ```

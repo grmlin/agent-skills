@@ -1,0 +1,344 @@
+#!/bin/sh
+# ticket — one git worktree per GitHub issue, with the same branch names and
+# paths /grmlin:ticket uses, so either can start a ticket and the other resume it.
+#
+# Plain git, gh and sh: works in any terminal and with any coding agent.
+
+set -eu
+
+usage() {
+  cat <<'EOF'
+Usage:
+  ticket <nr> [--spike] [AGENT [ARGS...]]   create or reuse the worktree, start AGENT in it
+  ticket <nr> [--spike] --print             create or reuse the worktree, print its path
+  ticket ls [--tsv]                         list this repo's ticket worktrees
+  ticket rm <nr> [--spike] [--force]        remove a ticket's worktree and local branch
+  ticket --ask | ticket rm --ask            ask for what is missing (number, agent) first
+
+Worktrees live in ~/.worktrees/<repo>/ticket-<nr>-<slug> (root: $GRMLIN_WORKTREES),
+on branch ticket/<nr>-<slug>, cut from origin/<default-branch> (override: $GRMLIN_BASE).
+A branch the ticket already has, local or only on origin, is reused.
+
+--spike works on spike/<nr>-<slug> instead. A number has one branch here at a time:
+while its spike branch exists, "ticket <nr>" refuses and says how to go on.
+
+AGENT defaults to $GRMLIN_AGENT, else claude. The first time claude starts in a
+worktree it gets "/grmlin:ticket <nr>", after that --continue. Any other AGENT is
+run as given, inside the worktree.
+
+rm refuses unless the branch's pull request is merged and the worktree is clean.
+On a terminal it then asks whether to remove anyway; elsewhere it exits with 2,
+which says that --force would do it. The remote branch is never touched.
+EOF
+}
+
+die() { printf 'ticket: %s\n' "$*" >&2; exit 1; }
+note() { printf 'ticket: %s\n' "$*" >&2; }
+
+nl='
+'
+
+# The main checkout, also when called from a linked worktree or a subdirectory.
+find_root() {
+  git rev-parse --git-dir >/dev/null 2>&1 || die "not inside a git repository"
+  root=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")
+  repo=$(basename "$root")
+  wt_root=${GRMLIN_WORKTREES:-$HOME/.worktrees}/$repo
+}
+
+default_branch() {
+  if [ -n "${GRMLIN_BASE:-}" ]; then
+    printf '%s\n' "$GRMLIN_BASE"
+    return
+  fi
+  b=$(git -C "$root" symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null | sed 's|^origin/||')
+  [ -n "$b" ] || b=$(cd "$root" && gh repo view --json defaultBranchRef --jq .defaultBranchRef.name 2>/dev/null) || b=
+  [ -n "$b" ] || die "cannot determine the default branch (try: git remote set-head origin --auto)"
+  printf '%s\n' "$b"
+}
+
+# Branches of kind $1 (ticket or spike) for number $2: here, and only on origin.
+local_branches() {
+  git -C "$root" for-each-ref --format='%(refname:lstrip=2)' "refs/heads/$1/$2-*"
+}
+remote_branches() {
+  git -C "$root" for-each-ref --format='%(refname:lstrip=3)' "refs/remotes/origin/$1/$2-*"
+}
+
+# Several branches for one number is a state to clean up, not to guess at.
+only_one() {
+  case $1 in
+    *"$nl"*) die "#$2 has several branches: $(printf '%s' "$1" | tr '\n' ' ') — remove the ones that are done" ;;
+  esac
+}
+
+# Sets other to the local branch number $2 has of the other kind than $1 (empty
+# if none), and other_flag to what selects that kind on the command line.
+find_other() {
+  if [ "$1" = spike ]; then
+    other_flag=''
+    other=$(local_branches ticket "$2" | head -n 1)
+  else
+    other_flag=' --spike'
+    other=$(local_branches spike "$2" | head -n 1)
+  fi
+}
+
+# The worktree that has branch $1 checked out. Empty if none.
+worktree_of() {
+  git -C "$root" worktree list --porcelain | awk -v b="refs/heads/$1" '
+    /^worktree / { p = substr($0, 10) }
+    $1 == "branch" && $2 == b { print p; exit }'
+}
+
+is_main_checkout() { [ "$(cd "$1" && pwd -P)" = "$(cd "$root" && pwd -P)" ]; }
+
+# At most 40 characters, cut between words rather than inside one.
+slugify() {
+  s=$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]' | LC_ALL=C sed 's/[^a-z0-9]\{1,\}/-/g; s/^-//; s/-$//')
+  [ ${#s} -le 40 ] || s=$(printf '%s' "$s" | cut -c1-41 | sed 's/-[^-]*$//' | cut -c1-40)
+  printf '%s' "$s"
+}
+
+# A profile the repo keeps out of git on purpose is missing in a new worktree.
+# Copy it only when the worktree ignores it (a tracked file never counts as
+# ignored): an unignored copy would show up as a leftover in the ticket's diff.
+copy_ignored() {
+  [ -f "$root/$1" ] || return 0
+  git -C "$path" check-ignore -q "$1" || return 0
+  if [ ! -f "$path/$1" ] || [ "$root/$1" -nt "$path/$1" ]; then
+    mkdir -p "$(dirname "$path/$1")"
+    cp -p "$root/$1" "$path/$1"
+  fi
+}
+
+cmd_start() {
+  nr=$1 kind=$2 print_only=$3
+  shift 3
+
+  base=$(default_branch) || exit 1
+  git -C "$root" fetch --quiet origin 2>/dev/null || note "could not fetch origin, using what is here"
+
+  branch=$(local_branches "$kind" "$nr")
+  if [ -z "$branch" ]; then
+    find_other "$kind" "$nr"
+    [ -z "$other" ] ||
+      die "#$nr has $other here — resume it: ticket $nr$other_flag, or remove it first: ticket rm $nr$other_flag"
+    branch=$(remote_branches "$kind" "$nr")
+  fi
+  only_one "$branch" "$nr"
+
+  path=
+  [ -z "$branch" ] || path=$(worktree_of "$branch")
+
+  if [ -z "$path" ]; then
+    if [ -z "$branch" ]; then
+      issue=$(cd "$root" && gh issue view "$nr" --json title,state --jq '.state + " " + .title') ||
+        die "cannot read issue #$nr in this repository (open ones: gh issue list)"
+      state=${issue%% *}
+      [ "$state" = OPEN ] || die "issue #$nr is $state"
+      slug=$(slugify "${issue#* }")
+      branch=$kind/$nr-${slug:-work}
+      path=$wt_root/$(printf '%s' "$branch" | tr / -)
+      git -C "$root" worktree add --quiet --no-track -b "$branch" "$path" "origin/$base"
+    else
+      path=$wt_root/$(printf '%s' "$branch" | tr / -)
+      if git -C "$root" show-ref --verify --quiet "refs/heads/$branch"; then
+        git -C "$root" worktree add --quiet "$path" "$branch"
+      else
+        git -C "$root" worktree add --quiet --track -b "$branch" "$path" "origin/$branch"
+      fi
+    fi
+  elif is_main_checkout "$path"; then
+    note "$branch is checked out in the main checkout, working there"
+  fi
+
+  copy_ignored .claude/workflow.md
+
+  if [ "$print_only" = yes ]; then
+    printf '%s\n' "$path"
+    return
+  fi
+
+  note "#$nr → $path ($branch)"
+  cd "$path"
+  [ $# -gt 0 ] || set -- "${GRMLIN_AGENT:-claude}"
+  if [ "$1" = claude ] && [ $# -eq 1 ]; then
+    # "claude --continue" fails where claude has no session yet, as in a worktree
+    # that --print or another agent created. So remember where this started one.
+    started=$(git rev-parse --absolute-git-dir)/grmlin-claude
+    if [ "$(cat "$started" 2>/dev/null)" = "$branch" ]; then
+      exec claude --continue
+    fi
+    printf '%s\n' "$branch" >"$started"
+    case $branch in spike/*) exec claude "/grmlin:ticket $nr --spike" ;; esac
+    exec claude "/grmlin:ticket $nr"
+  fi
+  exec "$@"
+}
+
+cmd_ls() {
+  tab=$(printf '\t')
+  list=$(git -C "$root" worktree list --porcelain | awk '
+    /^worktree / { p = substr($0, 10); n++ }
+    $1 == "branch" {
+      b = $2; sub("^refs/heads/", "", b)
+      if (b ~ /^(ticket|spike)\//) print b "\t" p (n == 1 ? " (main checkout)" : "")
+    }')
+  if [ -z "$list" ]; then
+    note "no ticket worktrees in $repo"
+    return
+  fi
+  printf '%s\n' "$list" | while IFS=$tab read -r b p; do
+    state=clean
+    [ -z "$(git -C "${p% (main checkout)}" status --porcelain 2>/dev/null)" ] || state=dirty
+    pr=$(cd "$root" && gh pr list --head "$b" --state all --json number,state \
+      --jq 'if length > 0 then "#\(.[0].number) \(.[0].state)" else "no PR" end' 2>/dev/null) || pr="PR unknown"
+    if [ "$1" = tsv ]; then
+      printf '%s\t%s\t%s\t%s\n' "$b" "$state" "$pr" "$p"
+    else
+      printf '%-44s %-6s %-12s %s\n' "$b" "$state" "$pr" "$p"
+    fi
+  done
+}
+
+# A reason not to remove. On a terminal the person may overrule it.
+refuse() {
+  if [ -t 0 ] && [ -t 2 ]; then
+    printf 'ticket: %s\nremove anyway? [y/N] ' "$1" >&2
+    read -r answer || answer=
+    case $answer in
+      y | Y | yes | j | J | ja)
+        force=yes
+        return 0
+        ;;
+    esac
+    die "nothing removed"
+  fi
+  printf 'ticket: %s — nothing removed (--force removes anyway)\n' "$1" >&2
+  exit 2
+}
+
+cmd_rm() {
+  nr=$1 kind=$2 force=$3
+  branch=$(local_branches "$kind" "$nr")
+  if [ -z "$branch" ]; then
+    find_other "$kind" "$nr"
+    [ -z "$other" ] || die "no $kind branch for #$nr here, but $other: ticket rm $nr$other_flag"
+    die "no $kind branch for #$nr here"
+  fi
+  only_one "$branch" "$nr"
+  path=$(worktree_of "$branch")
+
+  if [ -n "$path" ]; then
+    is_main_checkout "$path" &&
+      die "$branch is checked out in the main checkout ($root) — switch that to another branch first"
+    case "$(pwd -P)/" in
+      "$(cd "$path" && pwd -P)"/*) die "you are inside $path, leave it first" ;;
+    esac
+    if [ "$force" != yes ] && [ -n "$(git -C "$path" status --porcelain)" ]; then
+      refuse "$path has uncommitted changes, which would be lost"
+    fi
+  fi
+
+  if [ "$force" != yes ]; then
+    state=$(cd "$root" && gh pr list --head "$branch" --state all --json state \
+      --jq 'map(.state) | if length == 0 then "NONE" elif index("MERGED") then "MERGED" else .[0] end') ||
+      state=UNKNOWN
+    case $state in
+      MERGED) ;;
+      NONE) refuse "$branch has no pull request yet" ;;
+      UNKNOWN) refuse "cannot ask GitHub about the pull request of $branch" ;;
+      *) refuse "the pull request of $branch is $state, not merged" ;;
+    esac
+  fi
+
+  if [ -n "$path" ]; then
+    if [ "$force" = yes ]; then
+      git -C "$root" worktree remove --force "$path"
+    else
+      git -C "$root" worktree remove "$path"
+    fi
+  fi
+  git -C "$root" branch --quiet -D "$branch"
+  note "removed $branch${path:+ and $path}"
+}
+
+# Ask on the terminal. Nothing typed means: never mind.
+ask() {
+  printf '%s: ' "$1" >&2
+  read -r answer || answer=
+  [ -n "$answer" ] || [ -n "${2:-}" ] || exit 0
+}
+
+case "${1:-}" in
+  "" | -h | --help | help)
+    usage
+    exit 0
+    ;;
+  ls | list)
+    find_root
+    case ${2:-} in
+      "") cmd_ls table ;;
+      --tsv) cmd_ls tsv ;;
+      *) die "ls: unexpected argument: $2" ;;
+    esac
+    ;;
+  rm | remove)
+    shift
+    nr='' kind=ticket force=no asking=no
+    for a in "$@"; do
+      case $a in
+        --force | -f) force=yes ;;
+        --spike) kind=spike ;;
+        --ask) asking=yes ;;
+        \#[0-9]* | [0-9]*) nr=${a#\#} ;;
+        *) die "rm: unexpected argument: $a" ;;
+      esac
+    done
+    if [ "$asking" = yes ] && [ -z "$nr" ]; then
+      find_root
+      cmd_ls table
+      ask "$repo: remove which $kind number"
+      nr=${answer#\#}
+    fi
+    case $nr in
+      "" | *[!0-9]*) die "rm: which ticket? (ticket rm <nr>)" ;;
+    esac
+    find_root
+    cmd_rm "$nr" "$kind" "$force"
+    ;;
+  *)
+    nr='' kind=ticket print_only=no asking=no
+    while [ $# -gt 0 ]; do
+      case $1 in
+        --spike) kind=spike ;;
+        --ask) asking=yes ;;
+        --print | -n) print_only=yes ;;
+        \#[0-9]* | [0-9]*)
+          [ -z "$nr" ] || break
+          nr=${1#\#}
+          ;;
+        *) break ;;
+      esac
+      shift
+    done
+    if [ "$asking" = yes ]; then
+      find_root
+      if [ -z "$nr" ]; then
+        ask "$repo: $kind number"
+        nr=${answer#\#}
+      fi
+      if [ $# -eq 0 ] && [ "$print_only" = no ]; then
+        ask "agent [${GRMLIN_AGENT:-claude}]" optional
+        # shellcheck disable=SC2086 # an agent may be typed with arguments
+        [ -z "$answer" ] || set -- $answer
+      fi
+    fi
+    case $nr in
+      "" | *[!0-9]*) die "which ticket? (ticket <nr>, see ticket --help)" ;;
+    esac
+    find_root
+    cmd_start "$nr" "$kind" "$print_only" "$@"
+    ;;
+esac

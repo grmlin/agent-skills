@@ -1,6 +1,6 @@
 {
   "name": "grmlin",
-  "version": "2.1.1",
+  "version": "2.2.0",
   "description": "Issue-to-PR workflow (/ticket, /issue, /setup, /review-pr), implementer and change-reviewer subagents, plus tdd and diagnose skills.",
   "author": {
     "name": "grmlin"

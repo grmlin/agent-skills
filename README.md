@@ -10,6 +10,8 @@ Personal Claude Code plugin `grmlin`: a GitHub-issue-driven workflow with subage
 | `commands/review-pr.md` | `/grmlin:review-pr <pr>` | Optional read-only PR review via `change-reviewer` (reads exact PR files via the fetched commit SHA and reports CI checks). For colleagues' PRs or manual PRs — not needed for PRs already built by `/grmlin:ticket`. |
 | `agents/implementer.md` | `grmlin:implementer` | Implements exactly one assigned task inside the assigned worktree. Never commits. |
 | `agents/change-reviewer.md` | `grmlin:change-reviewer` | Reviews a diff against acceptance criteria with fresh eyes, without knowing the reasoning behind the plan. |
+| `scripts/ticket` | `ticket <nr> [agent]` in any terminal | One worktree per issue, without a Claude session: creates or reuses `~/.worktrees/<repo>/ticket-<nr>-<slug>` and starts Claude, Codex or any other agent in it. `/grmlin:ticket` calls the same script. See [The `ticket` script](#the-ticket-script). |
+| `rex/tickets.lua` | Rex actions `Ticket: …` | Optional: start tickets and manage their worktrees from the Rex command palette. |
 | `skills/tdd` | `grmlin:tdd` | Test-first discipline: red → green → tidy new code in vertical slices at named seams. |
 | `skills/diagnose` | `grmlin:diagnose` | Bug, flake, visual and performance diagnosis: red feedback loop first, then hypotheses, then a test-first fix. |
 
@@ -34,6 +36,45 @@ A repo must not keep its own `.claude/commands/ticket.md`, `.claude/agents/imple
 claude plugin marketplace add grmlin/agent-skills
 claude plugin install grmlin@grmlin --scope user
 ```
+
+## The `ticket` script
+
+`scripts/ticket` does the worktree part of the workflow in plain `git`, `gh` and `sh`, so it works in every terminal and with every coding agent. Branch names and paths are the ones `/grmlin:ticket` uses: either can start a ticket and the other resume it.
+
+```sh
+ticket 42            # worktree for issue #42, then claude with "/grmlin:ticket 42" (from the second time on: claude --continue)
+ticket 42 codex      # same worktree, another agent — anything after the number is run inside the worktree
+ticket 42 --print    # only create or reuse the worktree and print its path
+ticket ls            # this repo's ticket worktrees: clean or dirty, pull request state
+ticket rm 42         # remove worktree and local branch — once the pull request is merged and nothing is uncommitted; otherwise it asks first
+ticket 42 --spike    # a spike: branch spike/42-<slug>; resume and remove it with --spike too
+```
+
+A new branch is cut from `origin/<default-branch>`; a branch the ticket already has, local or only on `origin`, is continued. The main checkout is never touched. A number has one local branch at a time: while its spike branch exists, `ticket 42` refuses and says how to go on, and so does a number with several branches. A `.claude/workflow.md` that the repo keeps out of git is copied into the worktree. `GRMLIN_AGENT` sets the default agent, `GRMLIN_WORKTREES` the worktree root, `GRMLIN_BASE` the base branch.
+
+Install it from a clone of this repo (the plugin itself needs no install step, it calls its own copy):
+
+```sh
+ln -s "$PWD/scripts/ticket" ~/.local/bin/ticket
+```
+
+**Rex** — three actions for the command palette. They work in the repository of the focused terminal, ask and answer in the palette, and open no window except the one an agent runs in:
+
+- *Ticket: Start…* asks for the issue number and the agent. A refusal (closed issue, wrong number) is shown in the palette.
+- *Ticket: Start Spike…* does the same on a `spike/<nr>-…` branch.
+- *Ticket: Worktree…* — inside a ticket's worktree it offers what can be done with this one: start another agent here, or remove it (asking first unless the pull request is merged and nothing is uncommitted; the ticket's agent windows close with it). Elsewhere it lists the repository's ticket worktrees to pick from. No number to type, so none to get wrong.
+
+They need `ticket` on the `PATH` of your login shell: the actions ask the shell for it, because the Rex app itself starts with the bare system one.
+
+```sh
+ln -s "$PWD/rex/tickets.lua" ~/.config/rex/tickets.lua
+echo 'pcall(require, "tickets")' >> ~/.config/rex/init.lua   # pcall: a missing file must not break the rest of the config
+rex config reload
+```
+
+They also run from a script, where Rex shows no prompts, so say everything: `rex do ticket_start nr=42 agent=codex`, `rex do ticket_worktree nr=42 do=remove`.
+
+Tests: `sh tests/ticket.test.sh`.
 
 ## Update after a change
 

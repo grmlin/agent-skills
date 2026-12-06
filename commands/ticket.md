@@ -66,25 +66,16 @@ Unless profile `## Open questions` explicitly sets `off`: if the issue's `## Ope
 ## 3. Worktree and plan
 
 **Prepare the worktree first** (never work on `<default-branch>`) so every `path:line` in the plan is verified against the exact worktree state:
-- Branch name: `ticket/<nr>-<short-name>` (or `spike/<nr>-<short-name>` for spikes).
-- **Already inside a linked worktree** (e.g. Orca / Herdr, or resumed from Section 0): stay in this worktree and ensure the ticket/spike branch is checked out.
+- Branch name: `ticket/<nr>-<slug>` (or `spike/<nr>-<slug>` for spikes). The script below derives the slug from the issue title; a branch the ticket already has keeps its name.
+- **Already inside a linked worktree** (started with `ticket <nr>`, by Orca / Herdr, or resumed from Section 0): stay in this worktree and ensure the ticket/spike branch is checked out.
 - **Started from the main checkout** (unless `--in-place` or an explicit user instruction says otherwise):
-  1. Run `git fetch origin`, then look for a branch this ticket already has, local or remote (`git branch -a --list '*ticket/<nr>-*' '*spike/<nr>-*'`), and reuse its name instead of inventing a new short name.
-  2. Create a dedicated worktree **outside the repo** at `~/.worktrees/<repo>/<branch-slug>` (where `<branch-slug>` replaces `/` with `-`, e.g. `ticket-42-fix-parser`):
-     - If `<branch>` exists neither locally nor on `origin`:
-       ```bash
-       git worktree add -b <branch> ~/.worktrees/<repo>/<branch-slug> origin/<default-branch>
-       ```
-     - If `<branch>` exists only on `origin` (e.g. started on another machine), continue it instead of branching anew:
-       ```bash
-       git worktree add --track -b <branch> ~/.worktrees/<repo>/<branch-slug> origin/<branch>
-       ```
-     - If `<branch>` already exists locally without a worktree:
-       ```bash
-       git worktree add ~/.worktrees/<repo>/<branch-slug> <branch>
-       ```
-  3. Load the `EnterWorktree` tool (if deferred) and enter the new `worktree_path` so file reads/writes stay inside the session workspace cleanly.
-  4. Run any worktree bootstrap command configured in the profile (e.g. `pnpm install`, `git lfs pull`).
+  1. Create or reuse the ticket's worktree with the bundled script. It fetches `origin`, continues a branch the ticket already has (local or only on `origin`), otherwise cuts a new one from `origin/<default-branch>`, never touches the main checkout, and prints the path — your `worktree_path`:
+     ```bash
+     "${CLAUDE_PLUGIN_ROOT}/scripts/ticket" <nr> --print    # spike: add --spike
+     ```
+     Profile overrides go in as environment: `GRMLIN_WORKTREES=<root>` for a custom worktree root, `GRMLIN_BASE=<branch>` for an explicit default branch. If the script fails, stop and report its message — do not rebuild the worktree by hand.
+  2. Load the `EnterWorktree` tool (if deferred) and enter `worktree_path` so file reads/writes stay inside the session workspace cleanly.
+  3. Run any worktree bootstrap command configured in the profile (e.g. `pnpm install`, `git lfs pull`).
 - **Explicit `--in-place`:** create/switch to the branch in the current checkout.
 
 → profile `## Branch and worktree` (fallback: `## Branch`)

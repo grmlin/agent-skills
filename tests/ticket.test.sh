@@ -86,7 +86,7 @@ out=$(cd "$app" && FAKE_ISSUE="CLOSED Old thing" "$ticket" 7 --print 2>&1)
 is "closed issue is refused" "$?" "1"
 has "closed issue says why" "$out" "issue #7 is CLOSED"
 out=$(cd "$app" && FAKE_ISSUE="" "$ticket" 8 --print 2>&1)
-has "unreadable issue is refused" "$out" "cannot read issue #8"
+has "unreadable issue is refused" "$out" "cannot read issue #8 in this repository"
 out=$(cd "$tmp" && "$ticket" 42 --print 2>&1)
 has "outside a repository is refused" "$out" "not inside a git repository"
 out=$(cd "$app" && "$ticket" abc 2>&1)

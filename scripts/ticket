@@ -130,7 +130,7 @@ cmd_start() {
   if [ -z "$path" ]; then
     if [ -z "$branch" ]; then
       issue=$(cd "$root" && gh issue view "$nr" --json title,state --jq '.state + " " + .title') ||
-        die "cannot read issue #$nr"
+        die "cannot read issue #$nr in this repository (open ones: gh issue list)"
       state=${issue%% *}
       [ "$state" = OPEN ] || die "issue #$nr is $state"
       slug=$(slugify "${issue#* }")

@@ -4,7 +4,7 @@ Personal Claude Code plugin `grmlin`: a GitHub-issue-driven workflow with subage
 
 | Part | Name in Claude Code | Use |
 | --- | --- | --- |
-| `commands/ticket.md` | `/grmlin:ticket <nr> [--go] [--small \| --spike \| --decision]` | Orchestrator: checks evidence, clears open questions, plans, delegates task-by-task, has each reviewed, commits, opens a PR (or posts spike findings). Writes no code itself. |
+| `commands/ticket.md` | `/grmlin:ticket <nr> [--go] [--small \| --spike \| --decision] [--in-place]` | Orchestrator: works in an isolated worktree by default (`~/.worktrees/<repo>/…`, or reuses an active Orca/Herdr worktree), checks evidence, clears open questions, plans, delegates task-by-task, has each reviewed, commits, opens a PR (or posts spike findings). Writes no code itself. |
 | `commands/issue.md` | `/grmlin:issue [idea]` | Inspects code/data briefly, drafts a structured GitHub issue (`Goal`, `Context / Evidence`, `Acceptance criteria`, `Open questions`, `Depends on`), and creates it via `gh`. |
 | `commands/setup.md` | `/grmlin:setup` | Audits a repo against the current plugin version (`AGENTS.md`, `CLAUDE.md`, `.claude/workflow.md`, issue template, hygiene) and opens a setup/migration PR. |
 | `commands/review-pr.md` | `/grmlin:review-pr <pr>` | Optional read-only PR review via `change-reviewer`. For colleagues' PRs or manual PRs — not needed for PRs already built by `/grmlin:ticket`. |

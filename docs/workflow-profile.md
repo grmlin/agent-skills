@@ -24,8 +24,8 @@ What the orchestrator reads in step 1 besides the issue and `AGENTS.md`: active 
 ## Plan
 Extra plan items beyond the plugin's list (e.g. format version bumps, cross-repo impact), what the manual/device check means here, and where binding decisions live.
 
-## Branch
-Only if different from `ticket/$1-<short-name>` (and `spike/$1-<short-name>` for spikes).
+## Branch and worktree
+Plugin defaults: work in a dedicated git worktree at `~/.worktrees/<repo>/ticket-$1-<short-name>` (or `spike-$1-<short-name>`), keeping the main checkout untouched; if already running inside a linked worktree (e.g. Orca or Herdr), reuse it directly; only work in the current checkout with `--in-place`. Ticket worktrees stay until after merge. List only overrides here: custom worktree root, any post-creation bootstrap command (e.g. `pnpm install`, `git lfs pull`), or an opt-out if a repo cannot use worktrees.
 
 ## Models
 - Sonnet: examples of fully pinned-down work in this repo

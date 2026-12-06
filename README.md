@@ -42,14 +42,15 @@ claude plugin install grmlin@grmlin --scope user
 `scripts/ticket` does the worktree part of the workflow in plain `git`, `gh` and `sh`, so it works in every terminal and with every coding agent. Branch names and paths are the ones `/grmlin:ticket` uses: either can start a ticket and the other resume it.
 
 ```sh
-ticket 42            # worktree for issue #42, then claude with "/grmlin:ticket 42" (existing worktree: claude --continue)
+ticket 42            # worktree for issue #42, then claude with "/grmlin:ticket 42" (from the second time on: claude --continue)
 ticket 42 codex      # same worktree, another agent — anything after the number is run inside the worktree
 ticket 42 --print    # only create or reuse the worktree and print its path
 ticket ls            # this repo's ticket worktrees: clean or dirty, pull request state
 ticket rm 42         # remove worktree and local branch — only once the pull request is merged and nothing is uncommitted
+ticket 42 --spike    # a spike: branch spike/42-<slug>; resume and remove it with --spike too
 ```
 
-A new branch is cut from `origin/<default-branch>`; a branch the ticket already has, local or only on `origin`, is continued. The main checkout is never touched. A `.claude/workflow.md` that the repo keeps out of git is copied into the worktree. `GRMLIN_AGENT` sets the default agent, `GRMLIN_WORKTREES` the worktree root, `GRMLIN_BASE` the base branch.
+A new branch is cut from `origin/<default-branch>`; a branch the ticket already has, local or only on `origin`, is continued. The main checkout is never touched. A number has one local branch at a time: while its spike branch exists, `ticket 42` refuses and says how to go on, and so does a number with several branches. A `.claude/workflow.md` that the repo keeps out of git is copied into the worktree. `GRMLIN_AGENT` sets the default agent, `GRMLIN_WORKTREES` the worktree root, `GRMLIN_BASE` the base branch.
 
 Install it from a clone of this repo (the plugin itself needs no install step, it calls its own copy):
 
@@ -57,7 +58,7 @@ Install it from a clone of this repo (the plugin itself needs no install step, i
 ln -s "$PWD/scripts/ticket" ~/.local/bin/ticket
 ```
 
-**Rex** — three actions for the command palette, each opening a window of its own in the repo of the focused terminal: *Ticket: Start or Resume* (asks for the issue number and the agent), *Ticket: List Worktrees*, *Ticket: Remove Worktree*.
+**Rex** — actions for the command palette, each opening a window of its own in the repo of the focused terminal: *Ticket: Start or Resume* and *Ticket: Start or Resume Spike* (ask for the issue number and the agent), *Ticket: List Worktrees*, *Ticket: Remove Worktree*. They need `ticket` on `PATH`. A window whose command fails within a minute stays open, so the message can be read.
 
 ```sh
 ln -s "$PWD/rex/tickets.lua" ~/.config/rex/tickets.lua

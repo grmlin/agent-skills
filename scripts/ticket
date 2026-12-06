@@ -12,16 +12,18 @@ Usage:
   ticket <nr> [--spike] [AGENT [ARGS...]]   create or reuse the worktree, start AGENT in it
   ticket <nr> [--spike] --print             create or reuse the worktree, print its path
   ticket ls                                 list this repo's ticket worktrees
-  ticket rm <nr> [--force]                  remove a ticket's worktree and local branch
+  ticket rm <nr> [--spike] [--force]        remove a ticket's worktree and local branch
 
 Worktrees live in ~/.worktrees/<repo>/ticket-<nr>-<slug> (root: $GRMLIN_WORKTREES),
-on branch ticket/<nr>-<slug> (spike/… with --spike), cut from origin/<default-branch>
-(override: $GRMLIN_BASE). A branch the ticket already has, local or only on origin,
-is reused.
+on branch ticket/<nr>-<slug>, cut from origin/<default-branch> (override: $GRMLIN_BASE).
+A branch the ticket already has, local or only on origin, is reused.
 
-AGENT defaults to $GRMLIN_AGENT, else claude. In a new worktree claude starts with
-"/grmlin:ticket <nr>", in an existing one with --continue. Any other AGENT is run
-as given, inside the worktree.
+--spike works on spike/<nr>-<slug> instead. A number has one branch here at a time:
+while its spike branch exists, "ticket <nr>" refuses and says how to go on.
+
+AGENT defaults to $GRMLIN_AGENT, else claude. The first time claude starts in a
+worktree it gets "/grmlin:ticket <nr>", after that --continue. Any other AGENT is
+run as given, inside the worktree.
 
 rm refuses unless the branch's pull request is merged and the worktree is clean;
 --force skips both checks. The remote branch is never touched.
@@ -30,6 +32,9 @@ EOF
 
 die() { printf 'ticket: %s\n' "$*" >&2; exit 1; }
 note() { printf 'ticket: %s\n' "$*" >&2; }
+
+nl='
+'
 
 # The main checkout, also when called from a linked worktree or a subdirectory.
 find_root() {
@@ -50,13 +55,31 @@ default_branch() {
   printf '%s\n' "$b"
 }
 
-# The branch ticket <nr> already has, local first, then on origin. Empty if none.
-find_branch() {
-  b=$(git -C "$root" for-each-ref --format='%(refname:lstrip=2)' \
-    "refs/heads/ticket/$1-*" "refs/heads/spike/$1-*" | head -n 1)
-  [ -n "$b" ] || b=$(git -C "$root" for-each-ref --format='%(refname:lstrip=3)' \
-    "refs/remotes/origin/ticket/$1-*" "refs/remotes/origin/spike/$1-*" | head -n 1)
-  printf '%s' "$b"
+# Branches of kind $1 (ticket or spike) for number $2: here, and only on origin.
+local_branches() {
+  git -C "$root" for-each-ref --format='%(refname:lstrip=2)' "refs/heads/$1/$2-*"
+}
+remote_branches() {
+  git -C "$root" for-each-ref --format='%(refname:lstrip=3)' "refs/remotes/origin/$1/$2-*"
+}
+
+# Several branches for one number is a state to clean up, not to guess at.
+only_one() {
+  case $1 in
+    *"$nl"*) die "#$2 has several branches: $(printf '%s' "$1" | tr '\n' ' ') — remove the ones that are done" ;;
+  esac
+}
+
+# Sets other to the local branch number $2 has of the other kind than $1 (empty
+# if none), and other_flag to what selects that kind on the command line.
+find_other() {
+  if [ "$1" = spike ]; then
+    other_flag=''
+    other=$(local_branches ticket "$2" | head -n 1)
+  else
+    other_flag=' --spike'
+    other=$(local_branches spike "$2" | head -n 1)
+  fi
 }
 
 # The worktree that has branch $1 checked out. Empty if none.
@@ -66,18 +89,19 @@ worktree_of() {
     $1 == "branch" && $2 == b { print p; exit }'
 }
 
+is_main_checkout() { [ "$(cd "$1" && pwd -P)" = "$(cd "$root" && pwd -P)" ]; }
+
 slugify() {
   printf '%s' "$1" | tr '[:upper:]' '[:lower:]' |
     LC_ALL=C sed 's/[^a-z0-9]\{1,\}/-/g; s/^-//; s/-$//' | cut -c1-40 | sed 's/-$//'
 }
 
 # A profile the repo keeps out of git on purpose is missing in a new worktree.
-# Copy it only when it is ignored there too: an unignored copy would show up as
-# an untracked leftover in the ticket's diff.
+# Copy it only when the worktree ignores it (a tracked file never counts as
+# ignored): an unignored copy would show up as a leftover in the ticket's diff.
 copy_ignored() {
   [ -f "$root/$1" ] || return 0
-  git -C "$root" ls-files --error-unmatch "$1" >/dev/null 2>&1 && return 0
-  git -C "$root" check-ignore -q "$1" || return 0
+  git -C "$path" check-ignore -q "$1" || return 0
   if [ ! -f "$path/$1" ] || [ "$root/$1" -nt "$path/$1" ]; then
     mkdir -p "$(dirname "$path/$1")"
     cp -p "$root/$1" "$path/$1"
@@ -88,16 +112,22 @@ cmd_start() {
   nr=$1 kind=$2 print_only=$3
   shift 3
 
-  base=$(default_branch)
+  base=$(default_branch) || exit 1
   git -C "$root" fetch --quiet origin 2>/dev/null || note "could not fetch origin, using what is here"
 
-  branch=$(find_branch "$nr")
+  branch=$(local_branches "$kind" "$nr")
+  if [ -z "$branch" ]; then
+    find_other "$kind" "$nr"
+    [ -z "$other" ] ||
+      die "#$nr has $other here — resume it: ticket $nr$other_flag, or remove it first: ticket rm $nr$other_flag"
+    branch=$(remote_branches "$kind" "$nr")
+  fi
+  only_one "$branch" "$nr"
+
   path=
   [ -z "$branch" ] || path=$(worktree_of "$branch")
-  fresh=no
 
   if [ -z "$path" ]; then
-    fresh=yes
     if [ -z "$branch" ]; then
       issue=$(cd "$root" && gh issue view "$nr" --json title,state --jq '.state + " " + .title') ||
         die "cannot read issue #$nr"
@@ -115,6 +145,8 @@ cmd_start() {
         git -C "$root" worktree add --quiet --track -b "$branch" "$path" "origin/$branch"
       fi
     fi
+  elif is_main_checkout "$path"; then
+    note "$branch is checked out in the main checkout, working there"
   fi
 
   copy_ignored .claude/workflow.md
@@ -128,36 +160,54 @@ cmd_start() {
   cd "$path"
   [ $# -gt 0 ] || set -- "${GRMLIN_AGENT:-claude}"
   if [ "$1" = claude ] && [ $# -eq 1 ]; then
-    if [ "$fresh" = yes ]; then
-      case $branch in spike/*) exec claude "/grmlin:ticket $nr --spike" ;; esac
-      exec claude "/grmlin:ticket $nr"
+    # "claude --continue" fails where claude has no session yet, as in a worktree
+    # that --print or another agent created. So remember where this started one.
+    started=$(git rev-parse --absolute-git-dir)/grmlin-claude
+    if [ "$(cat "$started" 2>/dev/null)" = "$branch" ]; then
+      exec claude --continue
     fi
-    exec claude --continue
+    printf '%s\n' "$branch" >"$started"
+    case $branch in spike/*) exec claude "/grmlin:ticket $nr --spike" ;; esac
+    exec claude "/grmlin:ticket $nr"
   fi
   exec "$@"
 }
 
 cmd_ls() {
   tab=$(printf '\t')
-  git -C "$root" worktree list --porcelain | awk '
-    /^worktree / { p = substr($0, 10) }
-    $1 == "branch" { b = $2; sub("^refs/heads/", "", b); if (b ~ /^(ticket|spike)\//) print b "\t" p }' |
-    while IFS=$tab read -r b p; do
-      state=clean
-      [ -z "$(git -C "$p" status --porcelain 2>/dev/null)" ] || state=dirty
-      pr=$(cd "$root" && gh pr list --head "$b" --state all --json number,state \
-        --jq 'if length > 0 then "#\(.[0].number) \(.[0].state)" else "no PR" end' 2>/dev/null) || pr="PR unknown"
-      printf '%-44s %-6s %-12s %s\n' "$b" "$state" "$pr" "$p"
-    done
+  list=$(git -C "$root" worktree list --porcelain | awk '
+    /^worktree / { p = substr($0, 10); n++ }
+    $1 == "branch" {
+      b = $2; sub("^refs/heads/", "", b)
+      if (b ~ /^(ticket|spike)\//) print b "\t" p (n == 1 ? " (main checkout)" : "")
+    }')
+  if [ -z "$list" ]; then
+    note "no ticket worktrees in $repo"
+    return
+  fi
+  printf '%s\n' "$list" | while IFS=$tab read -r b p; do
+    state=clean
+    [ -z "$(git -C "${p% (main checkout)}" status --porcelain 2>/dev/null)" ] || state=dirty
+    pr=$(cd "$root" && gh pr list --head "$b" --state all --json number,state \
+      --jq 'if length > 0 then "#\(.[0].number) \(.[0].state)" else "no PR" end' 2>/dev/null) || pr="PR unknown"
+    printf '%-44s %-6s %-12s %s\n' "$b" "$state" "$pr" "$p"
+  done
 }
 
 cmd_rm() {
-  nr=$1 force=$2
-  branch=$(find_branch "$nr")
-  [ -n "$branch" ] || die "no branch for #$nr"
+  nr=$1 kind=$2 force=$3
+  branch=$(local_branches "$kind" "$nr")
+  if [ -z "$branch" ]; then
+    find_other "$kind" "$nr"
+    [ -z "$other" ] || die "no $kind branch for #$nr here, but $other: ticket rm $nr$other_flag"
+    die "no $kind branch for #$nr here"
+  fi
+  only_one "$branch" "$nr"
   path=$(worktree_of "$branch")
 
   if [ -n "$path" ]; then
+    is_main_checkout "$path" &&
+      die "$branch is checked out in the main checkout ($root) — switch that to another branch first"
     case "$(pwd -P)/" in
       "$(cd "$path" && pwd -P)"/*) die "you are inside $path, leave it first" ;;
     esac
@@ -180,9 +230,7 @@ cmd_rm() {
       git -C "$root" worktree remove "$path"
     fi
   fi
-  if git -C "$root" show-ref --verify --quiet "refs/heads/$branch"; then
-    git -C "$root" branch --quiet -D "$branch"
-  fi
+  git -C "$root" branch --quiet -D "$branch"
   note "removed $branch${path:+ and $path}"
 }
 
@@ -197,17 +245,20 @@ case "${1:-}" in
     ;;
   rm | remove)
     shift
-    nr='' force=no
+    nr='' kind=ticket force=no
     for a in "$@"; do
       case $a in
         --force | -f) force=yes ;;
+        --spike) kind=spike ;;
         \#[0-9]* | [0-9]*) nr=${a#\#} ;;
         *) die "rm: unexpected argument: $a" ;;
       esac
     done
-    [ -n "$nr" ] || die "rm: which ticket? (ticket rm <nr>)"
+    case $nr in
+      "" | *[!0-9]*) die "rm: which ticket? (ticket rm <nr>)" ;;
+    esac
     find_root
-    cmd_rm "$nr" "$force"
+    cmd_rm "$nr" "$kind" "$force"
     ;;
   *)
     nr='' kind=ticket print_only=no

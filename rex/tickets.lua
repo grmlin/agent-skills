@@ -6,9 +6,10 @@
 -- to init.lua, then run `rex config reload`. The actions appear in the command
 -- palette; bind keys with rex.bind("…", "ticket_start") if you like.
 --
--- The git work lives in scripts/ticket; this file only asks and opens windows.
+-- The git work lives in scripts/ticket, which must be on PATH as `ticket`; this
+-- file only asks and opens windows.
 
-local TICKET = os.getenv("HOME") .. "/.local/bin/ticket"
+local TICKET = "ticket"
 local AGENTS = { "claude", "codex", "agy" }
 local TERMINAL = "com.superlogical.terminal"
 
@@ -32,10 +33,17 @@ local function repo_name(dir)
 end
 
 -- A window running `ticket …` in dir. interactive: the shell reads its startup
--- files, so gh and the agents are on PATH the way they are at the prompt.
+-- files, so ticket, gh and the agents are on PATH the way they are at the prompt.
+-- keep_open: for output to read. Otherwise the window closes when the agent
+-- ends, but stays when the command fails within a minute — `ticket` refusing a
+-- closed issue or an agent that does not start must not vanish with its message.
 local function window(label, dir, argv, keep_open)
   local options = { cwd = dir, command = argv, interactive = true }
-  if keep_open then options.exit = { on_completion = false } end
+  if keep_open then
+    options.exit = { on_completion = false }
+  else
+    options.exit = { quick_exit_threshold_ms = 60000 }
+  end
   return {
     window_label = label,
     layout = rex.layout.block{ flavor = TERMINAL .. ".shell", options = options },
@@ -61,30 +69,41 @@ local function ask_number(args, title)
   return nr
 end
 
+local function start(ctx, args, spike)
+  local dir = target_dir(ctx, args)
+  local repo = repo_name(dir)
+  local what = spike and "Spike" or "Ticket"
+  local nr = ask_number(args, what .. " in " .. repo .. ": issue number")
+  if not nr then return end
+
+  local agent = args.agent
+  if not agent then
+    agent = rex.ui.pick{ title = what .. " #" .. nr .. ": which agent?", items = AGENTS }
+    if not agent then return end -- cancelled or nobody answered
+  end
+
+  local argv = { TICKET, nr }
+  if spike then argv[#argv + 1] = "--spike" end
+  argv[#argv + 1] = agent
+  local spec = window("#" .. nr .. " " .. repo, dir, argv, false)
+  if args.dry then return spec end
+  return rex.session.new_window(spec)
+end
+
 rex.action{
   name = "ticket_start",
   title = "Ticket: Start or Resume",
   description = "Create or reuse the worktree of a GitHub issue and start an agent in a new window.",
   args = { nr = "any?", agent = "string?", spike = "boolean?", dir = "string?", dry = "boolean?" },
-  run = function(ctx, args)
-    local dir = target_dir(ctx, args)
-    local repo = repo_name(dir)
-    local nr = ask_number(args, "Ticket in " .. repo .. ": issue number")
-    if not nr then return end
+  run = function(ctx, args) return start(ctx, args, args.spike) end,
+}
 
-    local agent = args.agent
-    if not agent then
-      agent = rex.ui.pick{ title = "Ticket #" .. nr .. ": which agent?", items = AGENTS }
-      if not agent then return end -- cancelled or nobody answered
-    end
-
-    local argv = { TICKET, nr }
-    if args.spike then argv[#argv + 1] = "--spike" end
-    argv[#argv + 1] = agent
-    local spec = window("#" .. nr .. " " .. repo, dir, argv, false)
-    if args.dry then return spec end
-    return rex.session.new_window(spec)
-  end,
+rex.action{
+  name = "ticket_spike",
+  title = "Ticket: Start or Resume Spike",
+  description = "The same for a spike: a spike/<nr>-… branch and worktree.",
+  args = { nr = "any?", agent = "string?", dir = "string?", dry = "boolean?" },
+  run = function(ctx, args) return start(ctx, args, true) end,
 }
 
 rex.action{
@@ -104,13 +123,14 @@ rex.action{
   name = "ticket_remove",
   title = "Ticket: Remove Worktree",
   description = "Remove a ticket's worktree and local branch once its pull request is merged.",
-  args = { nr = "any?", force = "boolean?", dir = "string?", dry = "boolean?" },
+  args = { nr = "any?", spike = "boolean?", force = "boolean?", dir = "string?", dry = "boolean?" },
   run = function(ctx, args)
     local dir = target_dir(ctx, args)
     local repo = repo_name(dir)
     local nr = ask_number(args, "Remove ticket worktree in " .. repo .. ": issue number")
     if not nr then return end
     local argv = { TICKET, "rm", nr }
+    if args.spike then argv[#argv + 1] = "--spike" end
     if args.force then argv[#argv + 1] = "--force" end
     local spec = window("rm #" .. nr .. " " .. repo, dir, argv, true)
     if args.dry then return spec end

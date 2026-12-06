@@ -128,11 +128,26 @@ local function agent_window(label, dir, argv)
   for _, a in ipairs(argv) do cmd[#cmd + 1] = a end
   return {
     window_label = label,
+    focus = true,
     layout = rex.layout.block{
       flavor = TERMINAL .. ".shell",
       options = { cwd = dir, command = cmd, interactive = true, exit = { quick_exit_threshold_ms = 60000 } },
     },
   }
+end
+
+-- Opens the window and shows it. new_window makes it the session's active
+-- window, yet the app has been seen to stay on the tab the palette was opened
+-- from. So ask the app to go to the new tab once the action has returned;
+-- without an app (`rex do`) there is nobody to ask, and that is fine.
+local function open_window(spec)
+  local w, err = rex.session.new_window(spec)
+  if not w then error("cannot open the window: " .. tostring(err), 0) end
+  local view = rex.session.view{}
+  for i, win in ipairs(view and view.windows or {}) do
+    if win.window_id == w.window_id then pcall(rex.client.queue, "client.tab.goto", { index = i }) end
+  end
+  return w
 end
 
 -- Creates or reuses the worktree first, so a refusal (closed issue, wrong
@@ -145,7 +160,7 @@ local function open_agent(args, dir, repo, t, agent)
   local path = r.stdout:gsub("%s+$", "")
   local spec = agent_window(label_of(t, repo), path, with_kind({ t.nr, agent }, t.kind))
   if args.dry then return spec end
-  return rex.session.new_window(spec)
+  return open_window(spec)
 end
 
 local function start(ctx, args, kind)
@@ -160,7 +175,7 @@ local function start(ctx, args, kind)
       -- Run through `rex do` without a number: ask in the new window instead.
       local spec = agent_window(what:lower() .. " " .. repo, dir, with_kind({ "--ask" }, kind))
       if args.dry then return spec end
-      return rex.session.new_window(spec)
+      return open_window(spec)
     end
   end
   nr = tostring(nr):gsub("^%s*#?", ""):match("^(%d+)%s*$")

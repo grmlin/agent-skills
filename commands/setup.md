@@ -26,7 +26,7 @@ Inspect the repo (read-only) against these checks:
    - Does `CLAUDE.md` contain solely `@AGENTS.md`?
    - If both exist with divergent content (e.g. stale `AGENTS.md`, newer `CLAUDE.md`), flag the exact drift and plan to consolidate into `AGENTS.md` + `@AGENTS.md` in `CLAUDE.md`.
 3. **Workflow profile (`.claude/workflow.md`):**
-   - Read `${CLAUDE_PLUGIN_ROOT}/docs/workflow-profile.md` and check `.claude/workflow.md` for `<!-- profile_version: 2 -->` and the v2 headings (`Repo`, `Read first`, `Open questions`, `Plan`, `Branch and worktree`, `Models`, `Review`, `Commit and PR`, `Report`, `Implementer`, `Reviewer` — omitting sections where the plugin default applies).
+   - Read `${CLAUDE_PLUGIN_ROOT}/docs/workflow-profile.md` and check `.claude/workflow.md` for `<!-- profile_version: 2 -->` and the v2 headings (`Repo`, `Read first`, `Open questions`, `Plan`, `Branch and worktree`, `Models`, `Review`, `Design` (only for repos with design tickets), `Commit and PR`, `Report`, `Implementer`, `Reviewer` — omitting sections where the plugin default applies).
    - Flag any project rules duplicated from `AGENTS.md` inside `## Implementer` or `## Reviewer` so they can be stripped to deltas only.
    - Check whether `## Review` specifies an optional scoped visual/screenshot check (only if the repo has a UI/render target and an automated screenshot command; 1–2 screenshots saved to `/tmp/…`, UI/visual tickets only).
 4. **Stale duplicate agent definitions:**

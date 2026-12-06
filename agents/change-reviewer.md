@@ -45,6 +45,7 @@ The assignment states which diff scope to inspect:
 4. **Apply type-appropriate scrutiny:**
    - **`standard` / `small`:** Check that tests prove something (would a test fail if the new behavior were removed? Are expected values written down as literal/fixture/spec rather than recomputed like the code? Do tests go through the public interface rather than internals or fakes of the repo's own types?).
    - **`spike`:** Focus on measurement validity, explicit counting bases, reproducibility and fairness of comparisons — not production code style or TDD.
+   - **`design`** *(handoff only — boards are never reviewed here)*: Check the handoff against the chosen boards in the `boards_path` from the assignment: every state, text and key in the handoff is on a board, nothing the user picked is missing, and the decision updates say what the boards show. Never judge taste or propose a different design.
    - **`decision`:** Focus on consistency with `AGENTS.md`, existing ADRs and design docs, verified numbers with counting bases, and missing edge cases.
 5. **Look for scope creep:** changes no criterion asks for — unrelated refactoring, reformatting untouched lines, unrequested dependencies, "while at it" fixes.
 6. **Check project rules** from `AGENTS.md` and `.claude/workflow.md`, and verify nothing contradicts binding decisions.

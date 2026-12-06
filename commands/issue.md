@@ -35,9 +35,11 @@ Use the standard five-section structure (omit empty `Open questions` or `Depends
 - Blocked by #<nr>
 ```
 
+For a **design issue** (its result is drawings on the design canvas): name the one core question the first sketch must settle and the hardest real case to draw it on; keep the list of things to draw to one theme and propose follow-up design issues for the rest; and put look, layout or structure questions under `## Open questions` marked `(decide on the sketch)` — they are answered on drawings, not in text.
+
 Also propose:
 - **Title** (matching repo language rules — English on GitHub unless the profile says otherwise)
-- **Suggested ticket type** (`standard` | `small` | `spike` | `decision`) — informational only; do not invent new labels in team repos unless they already exist
+- **Suggested ticket type** (`standard` | `small` | `spike` | `decision` | `design`) — informational only; do not invent new labels in team repos unless they already exist
 - **Milestone** (if an active milestone fits) and optional **parent tracking issue** to link to
 
 ## 3. Confirm and create

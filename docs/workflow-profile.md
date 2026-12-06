@@ -36,6 +36,9 @@ Plugin defaults: detect `<default-branch>` from `origin/HEAD`, fetch `origin/<de
 Plugin default: one final review of the whole ticket (`origin/<default-branch>...HEAD`); a task is reviewed on its own before its commit only if it is planned at Opus `high`, later tasks build on it, or the implementer reports deviations. List changes to the review loop here (e.g. always review per task, extra per-task triggers, when to escalate) and the optional scoped visual check:
 - Visual check command (if available), run **only** on tickets that change visible UI or rendering, limited to 1–2 targeted screenshots saved outside the worktree (e.g. `/tmp/grmlin-screenshots/…`) so they never pollute `git status`. Note the verified views and local path in the PR body.
 
+## Design
+Only for repos with design tickets (`--design`): where the design canvas is (or which doc links it), the board format and the pages to take the style from, a board check command if there is one, where handoffs live (e.g. `docs/design/`) and where the decisions they change are recorded. Plugin default: sketch of the core model → the user picks → details for the chosen model → handoff; no reviewer on boards.
+
 ## Commit and PR
 Plugin defaults: **Conventional Commits** (`feat:`, `fix:`, `chore:`, `docs:`, `refactor:`, `test:`), branch → PR against `<default-branch>` → **squash merge** (only on explicit user instruction and green CI), manual/device checks as checkboxes in the PR test plan, `SHOULD_FIX` notes listed in the PR body. List only what differs (e.g. plain-English commit messages, draft PRs, team reviewers, no push/PR).
 

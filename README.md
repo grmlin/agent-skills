@@ -64,7 +64,7 @@ ln -s "$PWD/scripts/ticket" ~/.local/bin/ticket
 - *Ticket: Start Spike…* does the same on a `spike/<nr>-…` branch.
 - *Ticket: Worktree…* — inside a ticket's worktree it offers what can be done with this one: start another agent here, or remove it (asking first unless the pull request is merged and nothing is uncommitted; the ticket's agent windows close with it). Elsewhere it lists the repository's ticket worktrees to pick from. No number to type, so none to get wrong.
 
-They need `ticket` on `PATH`.
+They need `ticket` on the `PATH` of your login shell: the actions ask the shell for it, because the Rex app itself starts with the bare system one.
 
 ```sh
 ln -s "$PWD/rex/tickets.lua" ~/.config/rex/tickets.lua

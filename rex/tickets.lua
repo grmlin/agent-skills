@@ -38,8 +38,20 @@ local function target_dir(ctx, args)
   return dir
 end
 
+-- Run from the palette, an action's commands get the PATH the Rex app was
+-- started with — on a Mac the system's bare one, with neither `ticket` nor `gh`
+-- on it. So ask the person's shell for theirs, once per loaded configuration.
+local shell_path
+local function env()
+  if shell_path == nil then
+    local r = rex.exec({ os.getenv("SHELL") or "/bin/sh", "-lic", "env" }, { timeout = 20 })
+    shell_path = r and ("\n" .. r.stdout):match("\nPATH=([^\n]+)") or false
+  end
+  return shell_path and { PATH = shell_path } or nil
+end
+
 local function git(dir, ...)
-  local r = rex.exec({ "git", "-C", dir, ... }, { timeout = 10 })
+  local r = rex.exec({ "git", "-C", dir, ... }, { timeout = 10, env = env() })
   return r and r.ok and (r.stdout:gsub("%s+$", "")) or nil
 end
 
@@ -64,8 +76,8 @@ end
 local function ticket(dir, argv)
   local cmd = { TICKET }
   for _, a in ipairs(argv) do cmd[#cmd + 1] = a end
-  local r, err = rex.exec(cmd, { cwd = dir, timeout = 120 })
-  if not r then error("cannot run `ticket`: " .. tostring(err) .. " — is it on PATH?", 0) end
+  local r, err = rex.exec(cmd, { cwd = dir, timeout = 120, env = env() })
+  if not r then error("cannot run `ticket`: " .. tostring(err) .. " — is it on your shell's PATH?", 0) end
   local said
   for line in r.stderr:gmatch("[^\n]+") do said = line:match("^ticket: (.+)") or said end
   return r, said or r.stderr:gsub("%s+$", "")
@@ -124,11 +136,14 @@ local function agent_window(label, dir, argv)
 end
 
 -- Creates or reuses the worktree first, so a refusal (closed issue, wrong
--- number, a spike in the way) is told in the palette and opens no window.
+-- number, a spike in the way) is told in the palette and opens no window. The
+-- window starts in the worktree: Rex knows a terminal by the directory its shell
+-- started in, and "Ticket: Worktree…" finds the ticket by that.
 local function open_agent(args, dir, repo, t, agent)
   local r, said = ticket(dir, with_kind({ t.nr, "--print" }, t.kind))
   if not r.ok then return tell(said, true) end
-  local spec = agent_window(label_of(t, repo), dir, with_kind({ t.nr, agent }, t.kind))
+  local path = r.stdout:gsub("%s+$", "")
+  local spec = agent_window(label_of(t, repo), path, with_kind({ t.nr, agent }, t.kind))
   if args.dry then return spec end
   return rex.session.new_window(spec)
 end

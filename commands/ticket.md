@@ -21,7 +21,7 @@ Subagents: `grmlin:implementer` and `grmlin:change-reviewer`.
 
 1. Record the **real main checkout root** (even if invoked inside a linked worktree) and detect the default branch:
    ```bash
-   main_repo_path=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")
+   dirname "$(git rev-parse --path-format=absolute --git-common-dir)"   # → main_repo_path
    git symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null | sed 's|^origin/||'
    ```
    (Fallback: `gh repo view --json defaultBranchRef --jq .defaultBranchRef.name`, or override from profile `## Branch and worktree`.) Call it `<default-branch>` below.
@@ -69,11 +69,15 @@ Unless profile `## Open questions` explicitly sets `off`: if the issue's `## Ope
 - Branch name: `ticket/<nr>-<short-name>` (or `spike/<nr>-<short-name>` for spikes).
 - **Already inside a linked worktree** (e.g. Orca / Herdr, or resumed from Section 0): stay in this worktree and ensure the ticket/spike branch is checked out.
 - **Started from the main checkout** (unless `--in-place` or an explicit user instruction says otherwise):
-  1. Ensure `git fetch origin <default-branch>` has run.
+  1. Run `git fetch origin`, then look for a branch this ticket already has, local or remote (`git branch -a --list '*ticket/<nr>-*' '*spike/<nr>-*'`), and reuse its name instead of inventing a new short name.
   2. Create a dedicated worktree **outside the repo** at `~/.worktrees/<repo>/<branch-slug>` (where `<branch-slug>` replaces `/` with `-`, e.g. `ticket-42-fix-parser`):
-     - If `<branch>` does not exist locally yet:
+     - If `<branch>` exists neither locally nor on `origin`:
        ```bash
        git worktree add -b <branch> ~/.worktrees/<repo>/<branch-slug> origin/<default-branch>
+       ```
+     - If `<branch>` exists only on `origin` (e.g. started on another machine), continue it instead of branching anew:
+       ```bash
+       git worktree add --track -b <branch> ~/.worktrees/<repo>/<branch-slug> origin/<branch>
        ```
      - If `<branch>` already exists locally without a worktree:
        ```bash
@@ -142,10 +146,10 @@ Task commits are local checkpoints (the PR is squash-merged by default), not a s
 
 ### Design tickets (`design`)
 
-A design ticket fails when everything is drawn in full detail on a model the user has not seen yet. So it runs in three stages, and the user's look — not `change-reviewer` — is the gate for the first two. Boards are files: implementers build them in a `boards_path` **outside the worktree** that you name in the assignment (e.g. `/tmp/grmlin-design/<repo>-<nr>/`), and you publish them to the canvas. Items 1–3 above apply only to stage 3.
+A design ticket fails when everything is drawn in full detail on a model the user has not seen yet. So it runs in three stages, and the user's look — not `change-reviewer` — is the gate for the first two. Boards are files: implementers build them in a `boards_path` **outside the worktree** that you name in the assignment — a stable one such as `~/.cache/grmlin-design/<repo>-<nr>/`, not `/tmp`, because days can pass between the stages — and you publish them to the canvas. The canvas is the source of truth: if `boards_path` is gone or stale when you come back, export the published boards from the canvas again before going on. Items 1–5 above apply only to stage 3.
 
 - **Stage 1 — sketch.** Have one implementer build one or two boards that show **only the core model**, in the 2–3 alternatives from the plan, each on the hardest real case the issue names. Look/structure questions appear as alternatives or on a questions board with your recommendation. Rough is right: no states, keyboard, narrow windows or edge cases yet. Run the profile's board check if there is one, look at the published page yourself, then **stop** — also with `--go` — and give the user the page, what each alternative is, and your recommendation.
-- **Stage 2 — details, only for the chosen model.** Draw the remaining boards of this ticket's themes. Then stop for the user's look again. At most **two correction rounds** on the chosen model; after that, stop and escalate instead of drawing a third.
+- **Stage 2 — details, only for the chosen model.** Have one implementer draw the remaining boards of this ticket's themes; run the profile's board check if there is one, publish, look at the page yourself, then **stop** for the user's look again. At most **two correction rounds** on the chosen model; after that, stop and escalate instead of drawing a third.
 - **Premise change.** If the user rejects the model, or a decision from outside changes a premise mid-ticket, go back to stage 1 with **one** new sketch. Never bolt a board onto the old model, and never redraw the detail boards before the new model is picked. Record the revision in the issue.
 - **Cold read (optional, cheap).** Before a stop, give a fresh subagent (`model: sonnet`) only the board files and the issue's goal, and ask what the board shows, how the thing works, and what is unclear, duplicated or contradictory. Fix what it could not explain. It gives no verdict and judges no taste.
 - **Stage 3 — handoff.** Once the user accepted the detail boards: make sure the chosen boards, as published, are in `boards_path`; have one implementer write the handoff and the decision updates in the repo from them; commit; and run the final review (item 3 above) — the reviewer also gets `boards_path`. Then Section 6.

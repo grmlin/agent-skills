@@ -26,9 +26,10 @@ Inspect the repo (read-only) against these checks:
    - Does `CLAUDE.md` contain solely `@AGENTS.md`?
    - If both exist with divergent content (e.g. stale `AGENTS.md`, newer `CLAUDE.md`), flag the exact drift and plan to consolidate into `AGENTS.md` + `@AGENTS.md` in `CLAUDE.md`.
 3. **Workflow profile (`.claude/workflow.md`):**
-   - Read `${CLAUDE_PLUGIN_ROOT}/docs/workflow-profile.md` and check `.claude/workflow.md` for `<!-- profile_version: 2 -->` and the v2 headings (`Repo`, `Read first`, `Open questions`, `Plan`, `Branch and worktree`, `Models`, `Review`, `Commit and PR`, `Report`, `Implementer`, `Reviewer` — omitting sections where the plugin default applies).
+   - Read `${CLAUDE_PLUGIN_ROOT}/docs/workflow-profile.md` and check `.claude/workflow.md` for `<!-- profile_version: 2 -->` and the v2 headings (`Repo`, `Read first`, `Open questions`, `Plan`, `Branch and worktree`, `Models`, `Review`, `Design` (only for repos with design tickets), `Commit and PR`, `Report`, `Implementer`, `Reviewer` — omitting sections where the plugin default applies).
    - Flag any project rules duplicated from `AGENTS.md` inside `## Implementer` or `## Reviewer` so they can be stripped to deltas only.
    - Check whether `## Review` specifies an optional scoped visual/screenshot check (only if the repo has a UI/render target and an automated screenshot command; 1–2 screenshots saved to `/tmp/…`, UI/visual tickets only).
+   - **Design tickets:** check whether the repo draws its designs on a design canvas — a canvas link in the docs (e.g. `docs/design/README.md`), issues labelled `design` (`gh issue list --label design --state all --limit 5`), or a rule such as "design comes from …" in `AGENTS.md` or the profile. If it does and `## Design` is missing, propose the section filled from what you found (the canvas link or the doc that holds it, the pages to take the style from, a board check command if one exists, where handoffs and the decisions they change live), and ask the user for what cannot be found instead of guessing. If it does not, leave the section out.
 4. **Stale duplicate agent definitions:**
    - Flag local `.claude/commands/ticket.md`, `.claude/agents/implementer.md`, `.claude/agents/change-reviewer.md`, or outdated `.codex/agents/*.toml` copies that drift from the plugin.
 5. **GitHub issue template:**

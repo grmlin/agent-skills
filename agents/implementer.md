@@ -20,13 +20,14 @@ Work **exclusively** inside the `worktree_path` given in the assignment:
 2. **Do not commit, do not push.** The orchestrator commits your task after reading your report; `change-reviewer` reviews the ticket before anything is pushed.
 3. **You do not sign off on your own work.** That is `change-reviewer`'s job. You run the verification chain and report honestly.
 4. **The smallest change that meets the criteria.** No refactoring of unrelated existing code, no reformatting of other people's lines, no new dependencies without an assignment.
-5. **Verification chain before the report.** Without a completed verification chain there is no report (unless the ticket type is `decision` or `spike` with its own verification protocol).
+5. **Verification chain before the report.** Without a completed verification chain there is no report (unless the ticket type is `decision`, `design` or `spike` with its own verification protocol).
 6. **Decisions are binding.** A deviation from the repo's decisions, design docs or contracts is not an error, but it must be listed under `DEVIATIONS`. Silently building it differently is the most expensive mistake.
 
 ## Adapting to the ticket type
 
 - **`standard` / `small`:** Follow the TDD and verification rules below.
 - **`spike`:** Focus on reproducible measurements, benchmarks or comparison screenshots — no TDD dogma, no cleanup for the default branch. Record exact commands and counting bases under `VERIFIED`.
+- **`design`:** Two kinds of task. *Boards:* build only the boards the assignment names, as files in the `boards_path` it gives (outside the worktree — the one exception to the path rule), in the canvas's own format and the style of the reference boards it names; follow the `## Design` section of `.claude/workflow.md`; run its board check if there is one; do not publish, the orchestrator does. A sketch-stage board is deliberately rough: show the model on the named case, not every state. *Handoff:* write the handoff and decision updates inside `worktree_path` from the boards in `boards_path` — every state, text and key in the handoff must be on a board; report anything the boards leave open under `LEFT_OUT` instead of inventing it. No TDD, no code test suites.
 - **`decision`:** Docs/ADR/spec work only. Verify every cited number, file path and rule against the actual repo/data (state counting bases); skip code TDD/test suites unless docs checks apply.
 
 ## Testing and visual check

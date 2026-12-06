@@ -1,0 +1,119 @@
+-- Rex actions for the `ticket` script: a worktree per GitHub issue, opened in a
+-- window of its own with a coding agent running in it.
+--
+-- Install: link this file beside ~/.config/rex/init.lua and add
+--   require("tickets")
+-- to init.lua, then run `rex config reload`. The actions appear in the command
+-- palette; bind keys with rex.bind("…", "ticket_start") if you like.
+--
+-- The git work lives in scripts/ticket; this file only asks and opens windows.
+
+local TICKET = os.getenv("HOME") .. "/.local/bin/ticket"
+local AGENTS = { "claude", "codex", "agy" }
+local TERMINAL = "com.superlogical.terminal"
+
+-- The directory of the focused terminal, as its shell last reported it.
+local function focused_dir(ctx)
+  local ok, r = pcall(rex.block.call, TERMINAL, "pwd", { block_id = ctx.block_id })
+  local dir = ok and r and r.pwd
+  if not dir or dir == "" then return nil end
+  -- OSC 7 reports file://host/path, percent-encoded.
+  dir = dir:gsub("^file://[^/]*", "")
+  dir = dir:gsub("%%(%x%x)", function(h) return string.char(tonumber(h, 16)) end)
+  return dir
+end
+
+-- The main checkout's name, for the window label. Falls back to the directory's.
+local function repo_name(dir)
+  local r = rex.exec({ "git", "-C", dir, "rev-parse", "--path-format=absolute", "--git-common-dir" }, { timeout = 10 })
+  if r and not r.ok then error(dir .. " is not inside a git repository", 0) end
+  local common = r and r.stdout:gsub("%s+$", "") or dir .. "/.git"
+  return common:gsub("/[^/]*$", ""):match("[^/]+$") or "repo"
+end
+
+-- A window running `ticket …` in dir. interactive: the shell reads its startup
+-- files, so gh and the agents are on PATH the way they are at the prompt.
+local function window(label, dir, argv, keep_open)
+  local options = { cwd = dir, command = argv, interactive = true }
+  if keep_open then options.exit = { on_completion = false } end
+  return {
+    window_label = label,
+    layout = rex.layout.block{ flavor = TERMINAL .. ".shell", options = options },
+  }
+end
+
+local function target_dir(ctx, args)
+  local dir = args.dir or focused_dir(ctx)
+  if not dir then
+    error("no directory: focus a terminal inside the repository, or pass dir=…", 0)
+  end
+  return dir
+end
+
+local function ask_number(args, title)
+  local nr = args.nr
+  if nr == nil then
+    nr = rex.ui.input{ title = title, placeholder = "42" }
+    if nr == nil then return nil end -- cancelled or nobody answered
+  end
+  nr = tostring(nr):gsub("^%s*#?", ""):match("^(%d+)%s*$")
+  if not nr then error("that is not an issue number", 0) end
+  return nr
+end
+
+rex.action{
+  name = "ticket_start",
+  title = "Ticket: Start or Resume",
+  description = "Create or reuse the worktree of a GitHub issue and start an agent in a new window.",
+  args = { nr = "any?", agent = "string?", spike = "boolean?", dir = "string?", dry = "boolean?" },
+  run = function(ctx, args)
+    local dir = target_dir(ctx, args)
+    local repo = repo_name(dir)
+    local nr = ask_number(args, "Ticket in " .. repo .. ": issue number")
+    if not nr then return end
+
+    local agent = args.agent
+    if not agent then
+      agent = rex.ui.pick{ title = "Ticket #" .. nr .. ": which agent?", items = AGENTS }
+      if not agent then return end -- cancelled or nobody answered
+    end
+
+    local argv = { TICKET, nr }
+    if args.spike then argv[#argv + 1] = "--spike" end
+    argv[#argv + 1] = agent
+    local spec = window("#" .. nr .. " " .. repo, dir, argv, false)
+    if args.dry then return spec end
+    return rex.session.new_window(spec)
+  end,
+}
+
+rex.action{
+  name = "ticket_list",
+  title = "Ticket: List Worktrees",
+  description = "Show this repository's ticket worktrees with their pull request state.",
+  args = { dir = "string?", dry = "boolean?" },
+  run = function(ctx, args)
+    local dir = target_dir(ctx, args)
+    local spec = window("tickets " .. repo_name(dir), dir, { TICKET, "ls" }, true)
+    if args.dry then return spec end
+    return rex.session.new_window(spec)
+  end,
+}
+
+rex.action{
+  name = "ticket_remove",
+  title = "Ticket: Remove Worktree",
+  description = "Remove a ticket's worktree and local branch once its pull request is merged.",
+  args = { nr = "any?", force = "boolean?", dir = "string?", dry = "boolean?" },
+  run = function(ctx, args)
+    local dir = target_dir(ctx, args)
+    local repo = repo_name(dir)
+    local nr = ask_number(args, "Remove ticket worktree in " .. repo .. ": issue number")
+    if not nr then return end
+    local argv = { TICKET, "rm", nr }
+    if args.force then argv[#argv + 1] = "--force" end
+    local spec = window("rm #" .. nr .. " " .. repo, dir, argv, true)
+    if args.dry then return spec end
+    return rex.session.new_window(spec)
+  end,
+}

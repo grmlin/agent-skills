@@ -1,0 +1,166 @@
+#!/bin/sh
+# Tests for scripts/ticket. Real git in throwaway repositories; gh and claude are
+# faked, since they are the network and the agent.
+#
+#   sh tests/ticket.test.sh
+#   TICKET_BIN=/path/to/other/ticket sh tests/ticket.test.sh
+
+set -u
+
+here=$(cd "$(dirname "$0")/.." && pwd -P)
+ticket=${TICKET_BIN:-$here/scripts/ticket}
+tmp=$(cd "$(mktemp -d)" && pwd -P)
+trap 'rm -rf "$tmp"' EXIT
+
+fails=0
+ok() { printf 'ok    %s\n' "$1"; }
+fail() {
+  printf 'FAIL  %s\n      %s\n' "$1" "$2"
+  fails=$((fails + 1))
+}
+is() { if [ "$2" = "$3" ]; then ok "$1"; else fail "$1" "expected: $3 | got: $2"; fi; }
+has() { case $2 in *"$3"*) ok "$1" ;; *) fail "$1" "expected to contain: $3 | got: $2" ;; esac; }
+
+# --- fakes -------------------------------------------------------------------
+mkdir -p "$tmp/fakebin"
+cat >"$tmp/fakebin/gh" <<'EOF'
+#!/bin/sh
+case "$1 $2" in
+  "issue view") [ -n "${FAKE_ISSUE:-}" ] || exit 1; printf '%s\n' "$FAKE_ISSUE" ;;
+  "pr list")
+    case "$*" in
+      *number,state*) printf '%s\n' "${FAKE_PR_LS:-no PR}" ;;
+      *) printf '%s\n' "${FAKE_PR_STATE:-NONE}" ;;
+    esac ;;
+  *) exit 1 ;;
+esac
+EOF
+cat >"$tmp/fakebin/claude" <<'EOF'
+#!/bin/sh
+printf '%s|%s\n' "$(pwd -P)" "$*" >"$CLAUDE_LOG"
+EOF
+chmod +x "$tmp/fakebin/gh" "$tmp/fakebin/claude"
+PATH=$tmp/fakebin:$PATH
+export PATH
+export GRMLIN_WORKTREES="$tmp/wt" CLAUDE_LOG="$tmp/claude.log"
+export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.invalid GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.invalid
+unset GRMLIN_AGENT
+
+# --- fixture: origin with main, and a clone that has drifted ------------------
+git init -q --bare -b main "$tmp/origin.git"
+git clone -q "$tmp/origin.git" "$tmp/seed" 2>/dev/null
+(
+  cd "$tmp/seed" || exit
+  git switch -q -c main 2>/dev/null
+  echo one >file && git add file && git commit -q -m one && git push -q origin main
+)
+git clone -q "$tmp/origin.git" "$tmp/app"
+(cd "$tmp/seed" && echo two >>file && git commit -q -am two && git push -q origin main)
+origin_main=$(git -C "$tmp/seed" rev-parse HEAD)
+(
+  cd "$tmp/app" || exit
+  git switch -q -c local-work && echo x >local && git add local && git commit -q -m local
+  echo dirty >>file
+  mkdir sub
+)
+app=$tmp/app
+wt=$tmp/wt/app
+
+# --- a new ticket ---------------------------------------------------------------
+export FAKE_ISSUE="OPEN Fix the Parser: crash on ümlauts & (very) long titles that go on and on"
+p=$(cd "$app" && "$ticket" 42 --print)
+is "path follows the plugin's scheme" "$p" "$wt/ticket-42-fix-the-parser-crash-on-mlauts-very-long"
+is "branch follows the plugin's scheme" "$(git -C "$p" branch --show-current)" "ticket/42-fix-the-parser-crash-on-mlauts-very-long"
+is "cut from origin's default branch, not the stale dirty checkout" "$(git -C "$p" rev-parse HEAD)" "$origin_main"
+is "no upstream on a new branch" "$(git -C "$p" rev-parse --abbrev-ref '@{u}' 2>/dev/null || echo none)" "none"
+is "main checkout untouched" "$(git -C "$app" branch --show-current) $(git -C "$app" status --porcelain | tr -d ' \n')" "local-work Mfile"
+
+p2=$(cd "$app/sub" && "$ticket" '#42' --print)
+is "second call from a subdirectory reuses the worktree" "$p2" "$p"
+p3=$(cd "$p" && "$ticket" 42 -n)
+is "call from inside the worktree reuses it" "$p3" "$p"
+is "still exactly one worktree for the ticket" "$(git -C "$app" worktree list | grep -c ticket-42)" "1"
+
+# --- issue states -----------------------------------------------------------------
+out=$(cd "$app" && FAKE_ISSUE="CLOSED Old thing" "$ticket" 7 --print 2>&1)
+is "closed issue is refused" "$?" "1"
+has "closed issue says why" "$out" "issue #7 is CLOSED"
+out=$(cd "$app" && FAKE_ISSUE="" "$ticket" 8 --print 2>&1)
+has "unreadable issue is refused" "$out" "cannot read issue #8"
+out=$(cd "$tmp" && "$ticket" 42 --print 2>&1)
+has "outside a repository is refused" "$out" "not inside a git repository"
+out=$(cd "$app" && "$ticket" abc 2>&1)
+has "missing number is refused" "$out" "which ticket?"
+
+# --- branches that already exist ---------------------------------------------------
+(cd "$tmp/seed" && git switch -q -c ticket/50-remote-only && echo r >remote && git add remote && git commit -q -m remote && git push -q origin ticket/50-remote-only && git switch -q main)
+remote_tip=$(git -C "$tmp/seed" rev-parse ticket/50-remote-only)
+p=$(cd "$app" && FAKE_ISSUE="" "$ticket" 50 --print)
+is "remote-only branch is continued" "$(git -C "$p" rev-parse HEAD)" "$remote_tip"
+is "remote-only branch tracks origin" "$(git -C "$p" rev-parse --abbrev-ref '@{u}')" "origin/ticket/50-remote-only"
+
+git -C "$app" branch -q ticket/51-local-only origin/main
+p=$(cd "$app" && FAKE_ISSUE="" "$ticket" 51 --print)
+is "local branch without a worktree is reused" "$(git -C "$p" branch --show-current)" "ticket/51-local-only"
+
+p=$(cd "$app" && FAKE_ISSUE="OPEN Measure it" "$ticket" 60 --spike --print)
+is "spike branch" "$(git -C "$p" branch --show-current)" "spike/60-measure-it"
+is "spike path" "$p" "$wt/spike-60-measure-it"
+
+(cd "$tmp/seed" && git switch -q -c release && echo rel >rel && git add rel && git commit -q -m rel && git push -q origin release && git switch -q main)
+p=$(cd "$app" && FAKE_ISSUE="OPEN Hotfix" GRMLIN_BASE=release "$ticket" 61 --print)
+is "GRMLIN_BASE overrides the default branch" "$(git -C "$p" rev-parse HEAD)" "$(git -C "$tmp/seed" rev-parse release)"
+
+# --- the profile kept out of git ------------------------------------------------------
+mkdir -p "$app/.claude" && echo profile >"$app/.claude/workflow.md"
+p=$(cd "$app" && FAKE_ISSUE="OPEN Unignored profile" "$ticket" 70 --print)
+is "untracked but not ignored profile is not copied" "$([ -e "$p/.claude/workflow.md" ] && echo copied || echo absent)" "absent"
+echo ".claude/workflow.md" >>"$app/.git/info/exclude"
+p=$(cd "$app" && FAKE_ISSUE="OPEN Ignored profile" "$ticket" 71 --print)
+is "ignored profile is copied" "$(cat "$p/.claude/workflow.md" 2>/dev/null)" "profile"
+is "copied profile leaves the worktree clean" "$(git -C "$p" status --porcelain)" ""
+
+# --- starting an agent ----------------------------------------------------------------------
+(cd "$app" && FAKE_ISSUE="OPEN Start claude" "$ticket" 80 2>/dev/null)
+is "new worktree: claude starts the ticket there" "$(cat "$CLAUDE_LOG")" "$wt/ticket-80-start-claude|/grmlin:ticket 80"
+(cd "$app" && "$ticket" 80 2>/dev/null)
+is "existing worktree: claude continues" "$(cat "$CLAUDE_LOG")" "$wt/ticket-80-start-claude|--continue"
+(cd "$app" && FAKE_ISSUE="OPEN Spike it" "$ticket" 81 --spike 2>/dev/null)
+is "new spike: claude gets --spike" "$(cat "$CLAUDE_LOG")" "$wt/spike-81-spike-it|/grmlin:ticket 81 --spike"
+out=$(cd "$app" && "$ticket" 80 sh -c 'pwd -P; echo "$0 $1"' zero one 2>/dev/null)
+is "any other agent runs as given, inside the worktree" "$out" "$wt/ticket-80-start-claude
+zero one"
+out=$(cd "$app" && GRMLIN_AGENT="pwd" "$ticket" 80 2>/dev/null)
+is "GRMLIN_AGENT sets the default agent" "$out" "$wt/ticket-80-start-claude"
+
+# --- ls --------------------------------------------------------------------------------------
+echo scratch >"$wt/ticket-80-start-claude/scratch"
+out=$(cd "$app" && FAKE_PR_LS="#12 OPEN" "$ticket" ls)
+has "ls shows a ticket with its PR" "$out" "ticket/80-start-claude"
+has "ls shows the PR state" "$out" "#12 OPEN"
+has "ls marks a dirty worktree" "$(printf '%s\n' "$out" | grep ticket/80-)" "dirty"
+has "ls marks a clean worktree" "$(printf '%s\n' "$out" | grep spike/81-)" "clean"
+case $out in *local-work*) fail "ls leaves out other branches" "$out" ;; *) ok "ls leaves out other branches" ;; esac
+
+# --- rm --------------------------------------------------------------------------------------
+out=$(cd "$app" && FAKE_PR_STATE=OPEN "$ticket" rm 81 2>&1)
+has "rm refuses an unmerged PR" "$out" "is OPEN, not MERGED"
+out=$(cd "$app" && FAKE_PR_STATE=MERGED "$ticket" rm 80 2>&1)
+has "rm refuses a dirty worktree" "$out" "uncommitted changes"
+out=$(cd "$wt/spike-81-spike-it" && FAKE_PR_STATE=MERGED "$ticket" rm 81 2>&1)
+has "rm refuses from inside the worktree" "$out" "leave it first"
+is "nothing was removed so far" "$(git -C "$app" worktree list | grep -c -e ticket-80 -e spike-81)" "2"
+
+(cd "$app" && FAKE_PR_STATE=MERGED "$ticket" rm 81 2>/dev/null)
+is "rm removes a merged, clean worktree" "$([ -e "$wt/spike-81-spike-it" ] && echo there || echo gone)" "gone"
+is "rm removes its branch" "$(git -C "$app" branch --list 'spike/81-*')" ""
+(cd "$app" && "$ticket" rm 80 --force 2>/dev/null)
+is "rm --force removes a dirty, unmerged worktree" "$([ -e "$wt/ticket-80-start-claude" ] && echo there || echo gone)" "gone"
+(cd "$app" && FAKE_PR_STATE=MERGED "$ticket" rm 50 2>/dev/null)
+is "rm leaves the remote branch alone" "$(git -C "$app" ls-remote --heads origin 'ticket/50-*' | wc -l | tr -d ' ')" "1"
+out=$(cd "$app" && "$ticket" rm 999 2>&1)
+has "rm of an unknown ticket says so" "$out" "no branch for #999"
+
+echo
+if [ "$fails" -eq 0 ]; then echo "all passed"; else echo "$fails failed"; fi
+[ "$fails" -eq 0 ]

@@ -10,6 +10,8 @@ Personal Claude Code plugin `grmlin`: a GitHub-issue-driven workflow with subage
 | `commands/review-pr.md` | `/grmlin:review-pr <pr>` | Optional read-only PR review via `change-reviewer` (reads exact PR files via the fetched commit SHA and reports CI checks). For colleagues' PRs or manual PRs — not needed for PRs already built by `/grmlin:ticket`. |
 | `agents/implementer.md` | `grmlin:implementer` | Implements exactly one assigned task inside the assigned worktree. Never commits. |
 | `agents/change-reviewer.md` | `grmlin:change-reviewer` | Reviews a diff against acceptance criteria with fresh eyes, without knowing the reasoning behind the plan. |
+| `scripts/ticket` | `ticket <nr> [agent]` in any terminal | One worktree per issue, without a Claude session: creates or reuses `~/.worktrees/<repo>/ticket-<nr>-<slug>` and starts Claude, Codex or any other agent in it. `/grmlin:ticket` calls the same script. See [The `ticket` script](#the-ticket-script). |
+| `rex/tickets.lua` | Rex actions `Ticket: …` | Optional: start, list and remove ticket worktrees from the Rex command palette, each in a window of its own. |
 | `skills/tdd` | `grmlin:tdd` | Test-first discipline: red → green → tidy new code in vertical slices at named seams. |
 | `skills/diagnose` | `grmlin:diagnose` | Bug, flake, visual and performance diagnosis: red feedback loop first, then hypotheses, then a test-first fix. |
 
@@ -34,6 +36,38 @@ A repo must not keep its own `.claude/commands/ticket.md`, `.claude/agents/imple
 claude plugin marketplace add grmlin/agent-skills
 claude plugin install grmlin@grmlin --scope user
 ```
+
+## The `ticket` script
+
+`scripts/ticket` does the worktree part of the workflow in plain `git`, `gh` and `sh`, so it works in every terminal and with every coding agent. Branch names and paths are the ones `/grmlin:ticket` uses: either can start a ticket and the other resume it.
+
+```sh
+ticket 42            # worktree for issue #42, then claude with "/grmlin:ticket 42" (existing worktree: claude --continue)
+ticket 42 codex      # same worktree, another agent — anything after the number is run inside the worktree
+ticket 42 --print    # only create or reuse the worktree and print its path
+ticket ls            # this repo's ticket worktrees: clean or dirty, pull request state
+ticket rm 42         # remove worktree and local branch — only once the pull request is merged and nothing is uncommitted
+```
+
+A new branch is cut from `origin/<default-branch>`; a branch the ticket already has, local or only on `origin`, is continued. The main checkout is never touched. A `.claude/workflow.md` that the repo keeps out of git is copied into the worktree. `GRMLIN_AGENT` sets the default agent, `GRMLIN_WORKTREES` the worktree root, `GRMLIN_BASE` the base branch.
+
+Install it from a clone of this repo (the plugin itself needs no install step, it calls its own copy):
+
+```sh
+ln -s "$PWD/scripts/ticket" ~/.local/bin/ticket
+```
+
+**Rex** — three actions for the command palette, each opening a window of its own in the repo of the focused terminal: *Ticket: Start or Resume* (asks for the issue number and the agent), *Ticket: List Worktrees*, *Ticket: Remove Worktree*.
+
+```sh
+ln -s "$PWD/rex/tickets.lua" ~/.config/rex/tickets.lua
+echo 'require("tickets")' >> ~/.config/rex/init.lua
+rex config reload
+```
+
+They also run from a script: `rex do ticket_start nr=42 agent=codex`.
+
+Tests: `sh tests/ticket.test.sh`.
 
 ## Update after a change
 

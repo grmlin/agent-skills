@@ -184,6 +184,8 @@ has "ls shows a ticket with its PR" "$out" "ticket/80-start-claude"
 has "ls shows the PR state" "$out" "#12 OPEN"
 has "ls marks a dirty worktree" "$(printf '%s\n' "$out" | grep ticket/80-)" "dirty"
 has "ls marks a clean worktree" "$(printf '%s\n' "$out" | grep spike/81-)" "clean"
+tabs=$(cd "$app" && FAKE_PR_LS="#12 OPEN" "$ticket" ls --tsv | grep '^ticket/80-')
+is "ls --tsv separates the fields with tabs" "$tabs" "$(printf 'ticket/80-start-claude\tdirty\t#12 OPEN\t%s' "$wt/ticket-80-start-claude")"
 case $out in *local-work*) fail "ls leaves out other branches" "$out" ;; *) ok "ls leaves out other branches" ;; esac
 
 # --- rm --------------------------------------------------------------------------------------
@@ -193,6 +195,10 @@ out=$(cd "$app" && FAKE_PR_STATE=OPEN "$ticket" rm 81 --spike 2>&1)
 has "rm refuses an unmerged PR" "$out" "is OPEN, not merged — nothing removed (--force removes anyway)"
 out=$(cd "$app" && FAKE_PR_STATE=NONE "$ticket" rm 81 --spike 2>&1)
 has "rm refuses a branch without a PR and says so" "$out" "spike/81-spike-it has no pull request yet — nothing removed"
+(cd "$app" && FAKE_PR_STATE=NONE "$ticket" rm 81 --spike >/dev/null 2>&1)
+is "a refusal that --force would overrule exits with 2" "$?" "2"
+(cd "$app" && FAKE_PR_STATE=MERGED "$ticket" rm 81 >/dev/null 2>&1)
+is "any other refusal exits with 1" "$?" "1"
 out=$(cd "$app" && FAKE_PR_STATE=MERGED "$ticket" rm 80 2>&1)
 has "rm refuses a dirty worktree" "$out" "uncommitted changes"
 out=$(cd "$wt/spike-81-spike-it" && FAKE_PR_STATE=MERGED "$ticket" rm 81 --spike 2>&1)

@@ -11,7 +11,7 @@ usage() {
 Usage:
   ticket <nr> [--spike] [AGENT [ARGS...]]   create or reuse the worktree, start AGENT in it
   ticket <nr> [--spike] --print             create or reuse the worktree, print its path
-  ticket ls                                 list this repo's ticket worktrees
+  ticket ls [--tsv]                         list this repo's ticket worktrees
   ticket rm <nr> [--spike] [--force]        remove a ticket's worktree and local branch
   ticket --ask | ticket rm --ask            ask for what is missing (number, agent) first
 
@@ -27,8 +27,8 @@ worktree it gets "/grmlin:ticket <nr>", after that --continue. Any other AGENT i
 run as given, inside the worktree.
 
 rm refuses unless the branch's pull request is merged and the worktree is clean.
-On a terminal it then asks whether to remove anyway; --force skips both checks.
-The remote branch is never touched.
+On a terminal it then asks whether to remove anyway; elsewhere it exits with 2,
+which says that --force would do it. The remote branch is never touched.
 EOF
 }
 
@@ -194,7 +194,11 @@ cmd_ls() {
     [ -z "$(git -C "${p% (main checkout)}" status --porcelain 2>/dev/null)" ] || state=dirty
     pr=$(cd "$root" && gh pr list --head "$b" --state all --json number,state \
       --jq 'if length > 0 then "#\(.[0].number) \(.[0].state)" else "no PR" end' 2>/dev/null) || pr="PR unknown"
-    printf '%-44s %-6s %-12s %s\n' "$b" "$state" "$pr" "$p"
+    if [ "$1" = tsv ]; then
+      printf '%s\t%s\t%s\t%s\n' "$b" "$state" "$pr" "$p"
+    else
+      printf '%-44s %-6s %-12s %s\n' "$b" "$state" "$pr" "$p"
+    fi
   done
 }
 
@@ -211,7 +215,8 @@ refuse() {
     esac
     die "nothing removed"
   fi
-  die "$1 — nothing removed (--force removes anyway)"
+  printf 'ticket: %s — nothing removed (--force removes anyway)\n' "$1" >&2
+  exit 2
 }
 
 cmd_rm() {
@@ -273,7 +278,11 @@ case "${1:-}" in
     ;;
   ls | list)
     find_root
-    cmd_ls
+    case ${2:-} in
+      "") cmd_ls table ;;
+      --tsv) cmd_ls tsv ;;
+      *) die "ls: unexpected argument: $2" ;;
+    esac
     ;;
   rm | remove)
     shift
@@ -289,7 +298,7 @@ case "${1:-}" in
     done
     if [ "$asking" = yes ] && [ -z "$nr" ]; then
       find_root
-      cmd_ls
+      cmd_ls table
       ask "$repo: remove which $kind number"
       nr=${answer#\#}
     fi

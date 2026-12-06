@@ -11,7 +11,7 @@ Personal Claude Code plugin `grmlin`: a GitHub-issue-driven workflow with subage
 | `agents/implementer.md` | `grmlin:implementer` | Implements exactly one assigned task inside the assigned worktree. Never commits. |
 | `agents/change-reviewer.md` | `grmlin:change-reviewer` | Reviews a diff against acceptance criteria with fresh eyes, without knowing the reasoning behind the plan. |
 | `scripts/ticket` | `ticket <nr> [agent]` in any terminal | One worktree per issue, without a Claude session: creates or reuses `~/.worktrees/<repo>/ticket-<nr>-<slug>` and starts Claude, Codex or any other agent in it. `/grmlin:ticket` calls the same script. See [The `ticket` script](#the-ticket-script). |
-| `rex/tickets.lua` | Rex actions `Ticket: …` | Optional: start, list and remove ticket worktrees from the Rex command palette, each in a window of its own. |
+| `rex/tickets.lua` | Rex actions `Ticket: …` | Optional: start tickets and manage their worktrees from the Rex command palette. |
 | `skills/tdd` | `grmlin:tdd` | Test-first discipline: red → green → tidy new code in vertical slices at named seams. |
 | `skills/diagnose` | `grmlin:diagnose` | Bug, flake, visual and performance diagnosis: red feedback loop first, then hypotheses, then a test-first fix. |
 
@@ -58,7 +58,13 @@ Install it from a clone of this repo (the plugin itself needs no install step, i
 ln -s "$PWD/scripts/ticket" ~/.local/bin/ticket
 ```
 
-**Rex** — actions for the command palette, each opening a window of its own in the repo of the focused terminal: *Ticket: Start or Resume* and *Ticket: Start or Resume Spike* (ask for the issue number and the agent), *Ticket: List Worktrees*, *Ticket: Remove Worktree*. They need `ticket` on `PATH`. A window whose command fails within a minute stays open, so the message can be read. Removing a worktree also closes the window its agent ran in.
+**Rex** — three actions for the command palette. They work in the repository of the focused terminal, ask and answer in the palette, and open no window except the one an agent runs in:
+
+- *Ticket: Start…* asks for the issue number and the agent. A refusal (closed issue, wrong number) is shown in the palette.
+- *Ticket: Start Spike…* does the same on a `spike/<nr>-…` branch.
+- *Ticket: Worktree…* — inside a ticket's worktree it offers what can be done with this one: start another agent here, or remove it (asking first unless the pull request is merged and nothing is uncommitted; the ticket's agent windows close with it). Elsewhere it lists the repository's ticket worktrees to pick from. No number to type, so none to get wrong.
+
+They need `ticket` on `PATH`.
 
 ```sh
 ln -s "$PWD/rex/tickets.lua" ~/.config/rex/tickets.lua
@@ -66,7 +72,7 @@ echo 'pcall(require, "tickets")' >> ~/.config/rex/init.lua   # pcall: a missing 
 rex config reload
 ```
 
-They also run from a script: `rex do ticket_start nr=42 agent=codex`. Rex shows no prompts for actions run through `rex do`; what is missing is then asked in the new window (`ticket --ask`).
+They also run from a script, where Rex shows no prompts, so say everything: `rex do ticket_start nr=42 agent=codex`, `rex do ticket_worktree nr=42 do=remove`.
 
 Tests: `sh tests/ticket.test.sh`.
 

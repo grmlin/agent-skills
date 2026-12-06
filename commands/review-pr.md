@@ -21,20 +21,21 @@ gh pr view <pr> --json number,title,body,author,baseRefName,headRefName,files,co
 
 If the PR links to a closing issue, read that issue as well (`gh issue view <issue-nr> --json number,title,body,comments`) to extract the acceptance criteria.
 
-Fetch the PR head ref without checking it out so the reviewer can read exact surrounding file contents at the PR's commit (not the stale local checkout):
+Fetch the PR head ref without checking it out and capture its immutable commit SHA (`<pr_sha>`) so the reviewer reads exact surrounding file contents at the PR's commit (not a stale local checkout or volatile `FETCH_HEAD`):
 
 ```bash
 git fetch origin pull/<pr>/head
+git rev-parse FETCH_HEAD
 ```
 
-Read `.claude/workflow.md` (if present) and `AGENTS.md` (fallback `CLAUDE.md`) for project rules and review criteria.
+Read `.claude/workflow.md` (if present, falling back to `$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.claude/workflow.md`) and `AGENTS.md` (fallback `CLAUDE.md`) for project rules and review criteria.
 
 ## 2. Delegate to `grmlin:change-reviewer`
 
 Invoke `grmlin:change-reviewer` (`model: opus`, effort `high` if the PR touches core paths, else `medium`) with:
 - `worktree_path` (the current repo path, read-only)
-- `main_repo_path` (same path)
-- Diff scope: `pr:<pr>` (inspects `gh pr diff <pr>` and reads surrounding files via `git show FETCH_HEAD:<path>`)
+- `main_repo_path` (`dirname "$(git rev-parse --path-format=absolute --git-common-dir)"`)
+- Diff scope: `pr:<pr>` and `pr_sha: <pr_sha>` (inspects `gh pr diff <pr>` and reads surrounding files via `git show <pr_sha>:<path>`)
 - The acceptance criteria (from the linked issue or PR description)
 - Ticket type (if obvious: `standard` | `small` | `decision`)
 

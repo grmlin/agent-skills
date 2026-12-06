@@ -18,12 +18,13 @@ Subagents: `grmlin:implementer` and `grmlin:change-reviewer`.
 
 ## 0. Profile and git preflight
 
-1. Record the current repo root (`main_repo_path`) and detect the default branch:
+1. Record the **real main checkout root** (even if invoked inside a linked worktree) and detect the default branch:
    ```bash
+   main_repo_path=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")
    git symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null | sed 's|^origin/||'
    ```
    (Fallback: `gh repo view --json defaultBranchRef --jq .defaultBranchRef.name`, or override from profile `## Branch and worktree`.) Call it `<default-branch>` below.
-2. Read **`.claude/workflow.md`** in the repo root. If it is missing, stop and suggest running `/grmlin:setup`. Where the profile differs from this file, the profile wins.
+2. Read **`.claude/workflow.md`** from the current repo root (fallback: `$main_repo_path/.claude/workflow.md` if untracked/excluded). If it is missing, stop and suggest running `/grmlin:setup`. Where the profile differs from this file, the profile wins.
 3. Check for `<!-- profile_version: 2 -->`. If missing or older than `2`, keep going (honoring legacy `## Branch` if `## Branch and worktree` is absent), and print a clear notice up front:
    `Note: .claude/workflow.md is v1 — v2 defaults apply (isolated worktrees under ~/.worktrees, open questions active when unchecked items exist, Conventional Commits unless overridden). Run /grmlin:setup when convenient.`
 4. Detect whether you are already inside a linked git worktree by comparing **absolute** paths:
@@ -32,9 +33,9 @@ Subagents: `grmlin:implementer` and `grmlin:change-reviewer`.
    git rev-parse --path-format=absolute --git-common-dir
    ```
    Check `git worktree list` and `git status --porcelain`:
-   - If a linked worktree for `ticket/<nr>-*` or `spike/<nr>-*` already exists, resume work in that worktree.
+   - If a linked worktree for `ticket/<nr>-*` or `spike/<nr>-*` already exists, resume work there: load the `EnterWorktree` tool (if deferred) and enter that worktree path.
    - If the two paths above differ, you are already inside a linked worktree (e.g. opened via Orca or Herdr): reuse it directly — never nest a worktree inside a worktree. If it has unrelated uncommitted changes, **stop and ask**.
-   - If you are in the main checkout: by default you will work in a new isolated worktree (leaving the main checkout untouched). Only block on dirty files in the main checkout if `--in-place` was explicitly passed.
+   - If you are in the main checkout: by default you will work in a new isolated worktree (leaving the main checkout untouched). Only block on dirty files in the main checkout if `--in-place` was explicitly passed. Run `git fetch origin <default-branch>` so evidence and worktree creation use the current remote base.
 
 ## 1. Read the ticket, determine the type, and gather evidence
 
@@ -47,7 +48,7 @@ If the issue is closed, missing, or blocked by an open issue, stop and say so.
 1. Read `AGENTS.md` (fallback `CLAUDE.md`) and only the relevant sections listed in profile `## Read first`.
 2. Determine the ticket type (`standard` | `small` | `spike` | `decision`) from explicit flags or the issue's scope. Note: only an **explicit `--small` flag** skips plan approval; if you classify a ticket as `small` from scope alone, still wait for plan approval (unless `--go` was passed).
 3. **Ground truth before questions or plans:**
-   - Grep and read the relevant code paths (`path:line`), fixtures, data or docs **before** forming recommendations or plans.
+   - Grep and read the relevant code paths (`path:line`), fixtures, data or docs **before** forming recommendations or plans. If you are still in the main checkout and local `HEAD` differs from `origin/<default-branch>` (and `--in-place` was not passed), inspect files against `origin/<default-branch>` (`git show origin/<default-branch>:<path>`) and re-verify `path:line` inside the new worktree in Section 3.
    - If the issue names concrete objects, data or UI spots, inspect them directly. If concrete cases are needed to understand the problem and are missing, ask for concrete cases first before asking abstract design questions.
    - **Never recommend an option based on an unverified assumption.** State the counting basis for every number you cite; mark any unmeasured assumption explicitly as an assumption.
 
@@ -60,31 +61,35 @@ Unless profile `## Open questions` explicitly sets `off`: if the issue's `## Ope
 - Record answers in the issue (`- [x] Question? — Answer`, `gh issue edit <nr> --body-file …`) and update `## Acceptance criteria` in the same edit if an answer changes them.
 - Questions that come up while planning are handled the same way. If a question stays open, stop.
 
-## 3. Plan and worktree
+## 3. Worktree and plan
 
-Tailor the plan to the ticket type:
+**Prepare the worktree first** (never work on `<default-branch>`) so every `path:line` in the plan is verified against the exact worktree state:
+- Branch name: `ticket/<nr>-<short-name>` (or `spike/<nr>-<short-name>` for spikes).
+- **Already inside a linked worktree** (e.g. Orca / Herdr, or resumed from Section 0): stay in this worktree and ensure the ticket/spike branch is checked out.
+- **Started from the main checkout** (unless `--in-place` or an explicit user instruction says otherwise):
+  1. Ensure `git fetch origin <default-branch>` has run.
+  2. Create a dedicated worktree **outside the repo** at `~/.worktrees/<repo>/<branch-slug>` (where `<branch-slug>` replaces `/` with `-`, e.g. `ticket-42-fix-parser`):
+     - If `<branch>` does not exist locally yet:
+       ```bash
+       git worktree add -b <branch> ~/.worktrees/<repo>/<branch-slug> origin/<default-branch>
+       ```
+     - If `<branch>` already exists locally without a worktree:
+       ```bash
+       git worktree add ~/.worktrees/<repo>/<branch-slug> <branch>
+       ```
+  3. Load the `EnterWorktree` tool (if deferred) and enter the new `worktree_path` so file reads/writes stay inside the session workspace cleanly.
+  4. Run any worktree bootstrap command configured in the profile (e.g. `pnpm install`, `git lfs pull`).
+- **Explicit `--in-place`:** create/switch to the branch in the current checkout.
+
+→ profile `## Branch and worktree` (fallback: `## Branch`)
+
+Then tailor the plan to the ticket type (verifying entry points `path:line` inside `worktree_path`):
 - **`standard`:** Entry points (`path:line`), verifiable acceptance criteria (the ticket's checklist is the lower bound, not the upper bound — rephrase vague items verifiably), decomposition into logical tasks (= one commit each), named TDD seams (`grmlin:tdd`) or diagnosis loop (`grmlin:diagnose` for bugs/flakes/slowdowns), explicit manual/device check (or explicitly none), whether a targeted visual screenshot check applies (UI/rendering changes only), model + effort per task, and any blockers or conflicts with existing decisions.
 - **`small`:** 3–5 lines: entry points (`path:line`), exact change, verification command, model.
 - **`spike`:** Measurement question, throwaway variants/harness, exact counting basis / screenshot protocol, explicitly no PR to `<default-branch>`.
 - **`decision`:** Decision question, options with evidence/measurements, target doc/ADR path.
 
 → profile `## Plan`
-
-**Worktree by default (never work on `<default-branch>`):**
-- Branch name: `ticket/<nr>-<short-name>` (or `spike/<nr>-<short-name>` for spikes).
-- **Already inside a linked worktree** (e.g. Orca / Herdr): stay in this worktree and ensure the ticket/spike branch is checked out.
-- **Started from the main checkout** (unless `--in-place` or an explicit user instruction says otherwise):
-  1. Fetch the latest base: `git fetch origin <default-branch>`.
-  2. Create a dedicated worktree **outside the repo** from `origin/<default-branch>`:
-     ```bash
-     git worktree add -b <branch> ~/.worktrees/<repo>/<branch-slug> origin/<default-branch>
-     ```
-     (where `<branch-slug>` replaces `/` with `-`, e.g. `ticket-42-fix-parser`).
-  3. If the `EnterWorktree` tool is available, enter the new worktree path so file reads/writes stay inside the session workspace cleanly.
-  4. Run any worktree bootstrap command configured in the profile (e.g. `pnpm install`, `git lfs pull`).
-- **Explicit `--in-place`:** create/switch to the branch in the current checkout.
-
-→ profile `## Branch and worktree` (fallback: `## Branch`)
 
 Then **stop and wait for approval** — unless `--go` was passed, or `--small` was **explicitly** passed (with no open questions and no conflicts).
 
@@ -120,9 +125,9 @@ Run each logical task as its own closed loop:
    - **`ship`:** Commit this task immediately inside `worktree_path` (one clean commit per logical task). Do **not** trigger another round for `SHOULD_FIX` items — collect them verbatim (with `path:line`) for the PR body and final report so the user can decide.
    - **`fix-first`:** Send the reviewer's exact `MUST_FIX` list (with `path:line`) plus any sensible `SHOULD_FIX` items to a **new** `grmlin:implementer`, then review again.
    - **Circuit breaker:** If the **same `MUST_FIX` returns a second time**, or after **3 review rounds** without `ship`, **stop and escalate to the user** — that usually signals an ambiguous criterion or wrong slice, not an implementation slip.
-   - **`reject`:** Do not patch; return to **Section 3 (Plan and worktree)**.
+   - **`reject`:** Do not patch; return to **Section 3 (Worktree and plan)**.
 
-**After the last task (multi-commit tickets):** Run a light final `grmlin:change-reviewer` check with diff scope `<default-branch>...HEAD` against the whole issue's acceptance criteria (passing `skip_tests: true` if the final task's review just passed the full verification chain on the exact same `HEAD`). If this final check returns `fix-first`, run a targeted `implementer` → `change-reviewer` (`uncommitted`) → commit cycle for the `MUST_FIX` items under the same circuit breaker.
+**After the last task (multi-commit tickets):** Run a light final `grmlin:change-reviewer` check with diff scope `origin/<default-branch>...HEAD` against the whole issue's acceptance criteria (passing `skip_tests: true` if the final task's review just passed the full verification chain on the exact same `HEAD`). If this final check returns `fix-first`, run a targeted `implementer` → `change-reviewer` (`uncommitted`) → commit cycle for the `MUST_FIX` items under the same circuit breaker.
 
 → profile `## Review`
 
@@ -131,11 +136,12 @@ Run each logical task as its own closed loop:
 - **`standard`, `small`, `decision`:**
   - Commit messages and PR titles default to **Conventional Commits** (`feat:`, `fix:`, `chore:`, `docs:`, `refactor:`, `test:`) unless profile `## Commit and PR` specifies otherwise.
   - Push the branch and open a PR against `<default-branch>`. The PR body ends with `Closes #<nr>` and includes: concise summary, relevant measurements/counts (with basis), what was verified, any unaddressed `SHOULD_FIX` notes (with `path:line`), the **manual/device check as a checkbox list** (ticked on the PR before merge — no follow-up bookkeeping PRs), and for visual/UI tickets a brief note of the verified views and local `/tmp/…` screenshot path (since `gh` cannot upload images directly).
+  - Check CI status after opening the PR (`gh pr checks <pr> --watch` if workflows exist, or check current status if none/long-running) and include the result in the final report; if a CI check fails, report the failure explicitly instead of claiming success.
   - **Never merge on your own.** Squash-merge only when the user explicitly says so in that moment **and** CI checks are green.
   - **Keep the ticket worktree until after merge** so the user can run device/manual checks or request follow-up fixes. When the user later asks to clean up after a squash-merge, remove the worktree (`git worktree remove <path>`) and delete the branch (`git branch -D <branch>`, since `git branch --merged` does not detect squash merges).
 - **`spike`:**
   - Commit the throwaway harness/results inside the spike worktree so there is a stable local SHA, and do **not** open a PR against `<default-branch>` (do not push unless asked).
-  - Post a structured comment to issue `<nr>` (`gh issue comment <nr>`) with findings, numbers (with basis), `/tmp/…` screenshot notes, recommendation, local branch name, SHA, and worktree path.
+  - Post a structured comment to issue `<nr>` (`gh issue comment <nr>`) with the findings, numbers (with counting basis), comparison notes and recommendation — do **not** put local filesystem paths or unpushed local SHAs into the GitHub comment (report those only in Section 7).
   - Keep the spike worktree until the user confirms they have reviewed the results or asks to discard it (`git worktree remove <path>` + `git branch -D <branch>`).
 
 → profile `## Commit and PR`
@@ -144,8 +150,8 @@ Run each logical task as its own closed loop:
 
 Briefly report:
 - What changed and the ticket type used
-- Verification chain result and reviewer verdict(s)
-- Commit SHAs, `worktree_path`, and PR link (or spike comment link)
+- Verification chain result, reviewer verdict(s), and PR CI check status
+- Commit SHAs, `worktree_path`, and PR link (or spike comment link + local spike branch)
 - Manual/device check still for the user (if any)
 - **`SHOULD_FIX` items** left unaddressed on `ship` (each with `path:line` and 1-line reason, so the user can decide)
 - **`LEFT_OUT`** — what was noticed and deliberately left alone (most important part)

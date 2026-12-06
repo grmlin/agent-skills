@@ -25,21 +25,21 @@ The assignment states which diff scope to inspect (default: `uncommitted`):
   ```
   Newly created, untracked files in `worktree_path` are part of the diff. **Always** run the relevant verification chain yourself inside `worktree_path` — do not believe the implementer's report.
 
-- **`<default-branch>...HEAD`** *(final whole-ticket check on multi-commit branches)*:
+- **`origin/<default-branch>...HEAD`** *(final whole-ticket check on multi-commit branches)*:
   ```bash
-  git -C "<worktree_path>" log --oneline <default-branch>..HEAD && git -C "<worktree_path>" diff <default-branch>...HEAD
+  git -C "<worktree_path>" log --oneline origin/<default-branch>..HEAD && git -C "<worktree_path>" diff origin/<default-branch>...HEAD
   ```
   Run the relevant verification chain unless the assignment explicitly passes `skip_tests: true` (meaning the final task review just passed the full verification chain on the exact same `HEAD`).
 
-- **`pr:<nr>`** *(read-only PR review via `/review-pr`)*:
+- **`pr:<nr>`** *(read-only PR review via `/review-pr`, with `pr_sha`)*:
   ```bash
   gh pr diff <nr>
   ```
-  Read surrounding file context from the PR's exact commit via `git -C "<worktree_path>" show FETCH_HEAD:<path>` (never from the stale local checkout). Do **not** check out the branch or run local test commands; report `GATE: skipped (read-only PR review; see CI status)`.
+  Read surrounding file context from the PR's exact commit via `git -C "<worktree_path>" show <pr_sha>:<path>` (never from the stale local checkout or volatile `FETCH_HEAD`). Do **not** check out the branch or run local test commands; report `GATE: skipped (read-only PR review; see CI status)`.
 
 ## Procedure
 
-1. **Read the diff in full**, with surrounding context (from `worktree_path`, or from `FETCH_HEAD` in `pr:<nr>` mode), not just changed lines.
+1. **Read the diff in full**, with surrounding context (from `worktree_path`, or from `<pr_sha>` in `pr:<nr>` mode), not just changed lines.
 2. **Substantiate each acceptance criterion individually**, with `path:line`. **A criterion you cannot substantiate counts as not met** — even if an implementer's report claims otherwise. A criterion that can only be proven by looking (app, device, browser) is `not verifiable here`, never `met`.
 3. **Run the relevant verification chain** according to the diff-scope rule above.
 4. **Apply type-appropriate scrutiny:**

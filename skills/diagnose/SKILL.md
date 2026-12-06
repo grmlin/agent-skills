@@ -14,7 +14,7 @@ Everything after this is mechanical. Spend disproportionate effort here. Roughly
 1. A **failing test** at a seam that reaches the bug.
 2. **Replay a captured input** — event log, payload, fixture — through the code path in isolation.
 3. A **CLI or script run** with a fixture input, diffed against a known-good output.
-4. A **visual / UI snapshot loop** — capture 1–2 targeted screenshots or DOM/render dumps of the affected view and inspect them directly (for rendering, layout or UI defects).
+4. A **visual / UI snapshot loop** — one command that reproducibly captures 1–2 targeted screenshots or DOM/render dumps of the affected view (saved outside the worktree, e.g. `/tmp/…`) so you can inspect the visible defect directly, and turn it into an automated assertion if possible.
 5. A **throwaway harness** that drives only the affected part with one call.
 6. A **differential loop**: the same input through the old and the new version, or two configurations.
 7. A **bisect script** when the bug appeared between two known states (`git bisect run`).
@@ -23,10 +23,10 @@ Everything after this is mechanical. Spend disproportionate effort here. Roughly
 
 **Done when** there is **one command** you have already run, that:
 
-- drives the real code path and fails on **the reported symptom**, not a nearby one,
+- drives the real code path and reproduces **the reported symptom**, not a nearby one (automated red exit code for loops 1–3 and 5–8; reproducible snapshot showing the defect for loop 4),
 - gives the same verdict every run (flaky: a stable, high failure rate),
 - runs in seconds,
-- runs without a human (except loop 9).
+- runs without a human (except loop 9; loop 4 needs visual inspection by the agent).
 
 If you catch yourself building a theory from reading code before this command exists, stop. If no loop can be built, stop and say what you tried and what is missing: a capture, access to an environment, permission for temporary instrumentation.
 

@@ -51,10 +51,10 @@ If `--audit-only` was passed, stop here. Otherwise **wait for the user's confirm
 ## 3. Apply on a branch and open a PR
 
 1. **Use a worktree by default** (never commit directly to `<default-branch>`):
-   - Detect linked worktree via `git rev-parse --path-format=absolute --git-dir` vs. `--git-common-dir`.
+   - Resolve `main_repo_path=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")` and detect linked worktree via `git rev-parse --path-format=absolute --git-dir` vs. `--git-common-dir`.
    - If already inside a linked worktree (e.g. Orca / Herdr), stay in it (stop if unrelated dirty changes exist) and switch to branch `chore/setup-grmlin-workflow`.
-   - If in the main checkout (and `--in-place` was not passed): run `git fetch origin <default-branch>` and create `~/.worktrees/<repo>/chore-setup-grmlin-workflow` from `origin/<default-branch>` on branch `chore/setup-grmlin-workflow` (and call `EnterWorktree` if available).
-   - Exception: if the user chose to keep `.claude/workflow.md` untracked in `.git/info/exclude`, write that untracked file in the main checkout rather than in a throwaway worktree.
+   - If in the main checkout (and `--in-place` was not passed): run `git fetch origin <default-branch>` and create `~/.worktrees/<repo>/chore-setup-grmlin-workflow` (using `git worktree add -b chore/setup-grmlin-workflow … origin/<default-branch>`, or without `-b` if the branch already exists locally without a worktree). Load the `EnterWorktree` tool (if deferred) and enter the new worktree.
+   - Exception: if the user chose to keep `.claude/workflow.md` untracked in `.git/info/exclude`, write that untracked file in `$main_repo_path` rather than in a throwaway worktree.
 2. Apply the approved changes cleanly:
    - Consolidate canonical rules/commands into `AGENTS.md` (preserving every real project rule and verification command).
    - Set `CLAUDE.md` to `@AGENTS.md`.

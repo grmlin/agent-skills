@@ -50,6 +50,11 @@ local function window(label, dir, argv, keep_open)
   }
 end
 
+-- The label of a ticket's window: start gives it, remove closes the window by it.
+local function ticket_label(nr, repo)
+  return nr and ("#" .. nr .. " " .. repo)
+end
+
 local function target_dir(ctx, args)
   local dir = args.dir or focused_dir(ctx)
   if not dir then
@@ -100,7 +105,7 @@ local function start(ctx, args, spike)
   if nr then argv[#argv + 1] = nr end
   if spike then argv[#argv + 1] = "--spike" end
   if agent then argv[#argv + 1] = agent end
-  local spec = window((nr and "#" .. nr or what:lower()) .. " " .. repo, dir, argv, false)
+  local spec = window(ticket_label(nr, repo) or (what:lower() .. " " .. repo), dir, argv, false)
   if args.dry then return spec end
   return rex.session.new_window(spec)
 end
@@ -144,10 +149,17 @@ rex.action{
     local repo = repo_name(dir)
     local nr, instead = number(args, "Remove ticket worktree in " .. repo .. ": issue number")
     if instead == "stop" then return end
-    local argv = { TICKET, "rm", nr or "--ask" }
+    -- Once the worktree is gone, the agent window on it is of no use: close it,
+    -- leave the result on screen for a moment, then go. A refusal stays open.
+    local argv = {
+      "sh", "-c",
+      'ticket rm "$@" || exit 1; [ -z "$0" ] || rex window close "$0" 2>/dev/null; sleep 3',
+      ticket_label(nr, repo) or "",
+      nr or "--ask",
+    }
     if args.spike then argv[#argv + 1] = "--spike" end
     if args.force then argv[#argv + 1] = "--force" end
-    local spec = window("rm " .. (nr and "#" .. nr .. " " or "") .. repo, dir, argv, true)
+    local spec = window("rm " .. (nr and "#" .. nr .. " " or "") .. repo, dir, argv, false)
     if args.dry then return spec end
     return rex.session.new_window(spec)
   end,

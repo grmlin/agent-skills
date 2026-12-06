@@ -6,6 +6,7 @@
 #   TICKET_BIN=/path/to/other/ticket sh tests/ticket.test.sh
 
 set -u
+exec </dev/null # never a terminal: nothing here may wait for an answer
 
 here=$(cd "$(dirname "$0")/.." && pwd -P)
 ticket=${TICKET_BIN:-$here/scripts/ticket}
@@ -189,7 +190,9 @@ case $out in *local-work*) fail "ls leaves out other branches" "$out" ;; *) ok "
 out=$(cd "$app" && FAKE_PR_STATE=MERGED "$ticket" rm 81 2>&1)
 has "rm without --spike does not take the spike" "$out" "no ticket branch for #81 here, but spike/81-spike-it: ticket rm 81 --spike"
 out=$(cd "$app" && FAKE_PR_STATE=OPEN "$ticket" rm 81 --spike 2>&1)
-has "rm refuses an unmerged PR" "$out" "is OPEN, not MERGED"
+has "rm refuses an unmerged PR" "$out" "is OPEN, not merged — nothing removed (--force removes anyway)"
+out=$(cd "$app" && FAKE_PR_STATE=NONE "$ticket" rm 81 --spike 2>&1)
+has "rm refuses a branch without a PR and says so" "$out" "spike/81-spike-it has no pull request yet — nothing removed"
 out=$(cd "$app" && FAKE_PR_STATE=MERGED "$ticket" rm 80 2>&1)
 has "rm refuses a dirty worktree" "$out" "uncommitted changes"
 out=$(cd "$wt/spike-81-spike-it" && FAKE_PR_STATE=MERGED "$ticket" rm 81 --spike 2>&1)

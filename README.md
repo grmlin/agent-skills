@@ -46,7 +46,7 @@ ticket 42            # worktree for issue #42, then claude with "/grmlin:ticket 
 ticket 42 codex      # same worktree, another agent — anything after the number is run inside the worktree
 ticket 42 --print    # only create or reuse the worktree and print its path
 ticket ls            # this repo's ticket worktrees: clean or dirty, pull request state
-ticket rm 42         # remove worktree and local branch — only once the pull request is merged and nothing is uncommitted
+ticket rm 42         # remove worktree and local branch — once the pull request is merged and nothing is uncommitted; otherwise it asks first
 ticket 42 --spike    # a spike: branch spike/42-<slug>; resume and remove it with --spike too
 ```
 
@@ -58,7 +58,7 @@ Install it from a clone of this repo (the plugin itself needs no install step, i
 ln -s "$PWD/scripts/ticket" ~/.local/bin/ticket
 ```
 
-**Rex** — actions for the command palette, each opening a window of its own in the repo of the focused terminal: *Ticket: Start or Resume* and *Ticket: Start or Resume Spike* (ask for the issue number and the agent), *Ticket: List Worktrees*, *Ticket: Remove Worktree*. They need `ticket` on `PATH`. A window whose command fails within a minute stays open, so the message can be read.
+**Rex** — actions for the command palette, each opening a window of its own in the repo of the focused terminal: *Ticket: Start or Resume* and *Ticket: Start or Resume Spike* (ask for the issue number and the agent), *Ticket: List Worktrees*, *Ticket: Remove Worktree*. They need `ticket` on `PATH`. A window whose command fails within a minute stays open, so the message can be read. Removing a worktree also closes the window its agent ran in.
 
 ```sh
 ln -s "$PWD/rex/tickets.lua" ~/.config/rex/tickets.lua

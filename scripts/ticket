@@ -26,8 +26,9 @@ AGENT defaults to $GRMLIN_AGENT, else claude. The first time claude starts in a
 worktree it gets "/grmlin:ticket <nr>", after that --continue. Any other AGENT is
 run as given, inside the worktree.
 
-rm refuses unless the branch's pull request is merged and the worktree is clean;
---force skips both checks. The remote branch is never touched.
+rm refuses unless the branch's pull request is merged and the worktree is clean.
+On a terminal it then asks whether to remove anyway; --force skips both checks.
+The remote branch is never touched.
 EOF
 }
 
@@ -197,6 +198,22 @@ cmd_ls() {
   done
 }
 
+# A reason not to remove. On a terminal the person may overrule it.
+refuse() {
+  if [ -t 0 ] && [ -t 2 ]; then
+    printf 'ticket: %s\nremove anyway? [y/N] ' "$1" >&2
+    read -r answer || answer=
+    case $answer in
+      y | Y | yes | j | J | ja)
+        force=yes
+        return 0
+        ;;
+    esac
+    die "nothing removed"
+  fi
+  die "$1 — nothing removed (--force removes anyway)"
+}
+
 cmd_rm() {
   nr=$1 kind=$2 force=$3
   branch=$(local_branches "$kind" "$nr")
@@ -215,15 +232,20 @@ cmd_rm() {
       "$(cd "$path" && pwd -P)"/*) die "you are inside $path, leave it first" ;;
     esac
     if [ "$force" != yes ] && [ -n "$(git -C "$path" status --porcelain)" ]; then
-      die "$path has uncommitted changes (--force discards them)"
+      refuse "$path has uncommitted changes, which would be lost"
     fi
   fi
 
   if [ "$force" != yes ]; then
     state=$(cd "$root" && gh pr list --head "$branch" --state all --json state \
       --jq 'map(.state) | if length == 0 then "NONE" elif index("MERGED") then "MERGED" else .[0] end') ||
-      die "cannot ask GitHub about the pull request of $branch (--force skips the check)"
-    [ "$state" = MERGED ] || die "the pull request of $branch is $state, not MERGED (--force removes anyway)"
+      state=UNKNOWN
+    case $state in
+      MERGED) ;;
+      NONE) refuse "$branch has no pull request yet" ;;
+      UNKNOWN) refuse "cannot ask GitHub about the pull request of $branch" ;;
+      *) refuse "the pull request of $branch is $state, not merged" ;;
+    esac
   fi
 
   if [ -n "$path" ]; then

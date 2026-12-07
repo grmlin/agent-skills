@@ -27,7 +27,9 @@ mkdir -p "$tmp/fakebin"
 cat >"$tmp/fakebin/gh" <<'EOF'
 #!/bin/sh
 case "$1 $2" in
-  "issue view") [ -n "${FAKE_ISSUE:-}" ] || exit 1; printf '%s\n' "$FAKE_ISSUE" ;;
+  "issue view")
+    printf '%s\n' "$*" >"$GH_LOG"
+    [ -n "${FAKE_ISSUE:-}" ] || exit 1; printf '%s\n' "$FAKE_ISSUE" ;;
   "pr list")
     case "$*" in
       *number,state*) printf '%s\n' "${FAKE_PR_LS:-no PR}" ;;
@@ -43,9 +45,9 @@ EOF
 chmod +x "$tmp/fakebin/gh" "$tmp/fakebin/claude"
 PATH=$tmp/fakebin:$PATH
 export PATH
-export GRMLIN_WORKTREES="$tmp/wt" CLAUDE_LOG="$tmp/claude.log"
+export GRMLIN_WORKTREES="$tmp/wt" CLAUDE_LOG="$tmp/claude.log" GH_LOG="$tmp/gh.log"
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.invalid GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.invalid
-unset GRMLIN_AGENT
+unset GRMLIN_AGENT GRMLIN_ISSUES
 
 # --- fixture: origin with main, and a clone that has drifted ------------------
 git init -q --bare -b main "$tmp/origin.git"
@@ -93,6 +95,21 @@ is "closed issue is refused" "$?" "1"
 has "closed issue says why" "$out" "issue #7 is CLOSED"
 out=$(cd "$app" && FAKE_ISSUE="" "$ticket" 8 --print 2>&1)
 has "unreadable issue is refused" "$out" "cannot read issue #8 in this repository"
+# --- issues in a central repository ------------------------------------------------
+(cd "$app" && FAKE_ISSUE="OPEN Local" "$ticket" 45 --print >/dev/null 2>&1)
+case $(cat "$GH_LOG") in *" -R "*) fail "without a setting the issue is read here" "$(cat "$GH_LOG")" ;; *) ok "without a setting the issue is read here" ;; esac
+git -C "$app" config grmlin.issues org/issues
+p=$(cd "$app" && FAKE_ISSUE="OPEN Central one" "$ticket" 46 --print)
+has "git config grmlin.issues names the issue repo" "$(cat "$GH_LOG")" "-R org/issues"
+is "branch and worktree stay in this repository" "$(git -C "$p" branch --show-current)" "ticket/46-central-one"
+p=$(cd "$p" && FAKE_ISSUE="OPEN Central two" "$ticket" 47 --print)
+has "the setting holds inside a worktree" "$(cat "$GH_LOG")" "-R org/issues"
+(cd "$app" && FAKE_ISSUE="OPEN Env" GRMLIN_ISSUES=other/tracker "$ticket" 48 --print >/dev/null 2>&1)
+has "GRMLIN_ISSUES wins over git config" "$(cat "$GH_LOG")" "-R other/tracker"
+out=$(cd "$app" && FAKE_ISSUE="" "$ticket" 49 --print 2>&1)
+has "an unreadable central issue names the repo" "$out" "cannot read issue #49 in org/issues"
+git -C "$app" config --unset grmlin.issues
+
 out=$(cd "$tmp" && "$ticket" 42 --print 2>&1)
 has "outside a repository is refused" "$out" "not inside a git repository"
 out=$(cd "$app" && "$ticket" abc 2>&1)

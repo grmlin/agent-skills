@@ -19,7 +19,7 @@ This command is for **colleagues' PRs** or **manual PRs**. It is **not** needed 
 gh pr view <pr> --json number,title,body,author,baseRefName,headRefName,files,commits,statusCheckRollup,closingIssuesReferences
 ```
 
-If the PR links to a closing issue, read that issue as well (`gh issue view <issue-nr> --json number,title,body,comments`) to extract the acceptance criteria.
+If the PR links to a closing issue, read that issue as well, in the repository it lives in (`gh issue view <issue-nr> -R <owner/name> --json number,title,body,comments`; `closingIssuesReferences` names the repository) to extract the acceptance criteria.
 
 Fetch the PR head ref without checking it out and capture its immutable commit SHA (`<pr_sha>`) so the reviewer reads exact surrounding file contents at the PR's commit (not a stale local checkout or volatile `FETCH_HEAD`):
 

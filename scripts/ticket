@@ -19,6 +19,10 @@ Worktrees live in ~/.worktrees/<repo>/ticket-<nr>-<slug> (root: $GRMLIN_WORKTREE
 on branch ticket/<nr>-<slug>, cut from origin/<default-branch> (override: $GRMLIN_BASE).
 A branch the ticket already has, local or only on origin, is reused.
 
+The issue is read from this repository's GitHub repo, or from the one set in
+$GRMLIN_ISSUES or `git config grmlin.issues` (owner/name) when the team keeps
+its issues in one central repository.
+
 --spike works on spike/<nr>-<slug> instead. A number has one branch here at a time:
 while its spike branch exists, "ticket <nr>" refuses and says how to go on.
 
@@ -133,8 +137,9 @@ cmd_start() {
 
   if [ -z "$path" ]; then
     if [ -z "$branch" ]; then
-      issue=$(cd "$root" && gh issue view "$nr" --json title,state --jq '.state + " " + .title') ||
-        die "cannot read issue #$nr in this repository (open ones: gh issue list)"
+      issues=${GRMLIN_ISSUES:-$(git -C "$root" config --get grmlin.issues || :)}
+      issue=$(cd "$root" && gh issue view "$nr" ${issues:+-R "$issues"} --json title,state --jq '.state + " " + .title') ||
+        die "cannot read issue #$nr in ${issues:-this repository} (open ones: gh issue list${issues:+ -R $issues})"
       state=${issue%% *}
       [ "$state" = OPEN ] || die "issue #$nr is $state"
       slug=$(slugify "${issue#* }")

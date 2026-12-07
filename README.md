@@ -26,6 +26,32 @@ Personal Claude Code plugin `grmlin`: a GitHub-issue-driven workflow with an ind
 
 A repo must not keep its own `.claude/commands/ticket.md`, `.claude/agents/implementer.md`, `.claude/agents/change-reviewer.md` or stale `.codex/agents/` copies — they drift. Run `/grmlin:setup` to onboard a new repo or migrate an existing one to v2.
 
+## Issues in a central repository
+
+When a team keeps its issues in one repository and the code in others, tell the workflow where the issues are. Per repository:
+
+```sh
+git config grmlin.issues <org>/<issues-repo>
+```
+
+Or once for every repository under a workspace folder, in `~/.gitconfig`:
+
+```ini
+[includeIf "gitdir:~/work/"]
+    path = ~/.gitconfig-work
+```
+
+with `~/.gitconfig-work`:
+
+```ini
+[grmlin]
+    issues = <org>/<issues-repo>
+```
+
+`ticket`, the Rex actions and the `/grmlin:*` commands then read the issue there and keep code, branch, worktree and pull request in the repository you start from; `GRMLIN_ISSUES` overrides it for one call. The pull request refers to the issue as `<org>/<issues-repo>#<nr>`. A ticket that needs changes in several repositories is run once in each: the plan says which part belongs where, and every pull request uses `Refs` instead of `Closes`, so the issue stays open; you close it once every part is merged.
+
+If the issue is on a GitHub project, `/grmlin:ticket` moves it to the status that means "in progress" when it starts and to "in review" once the pull request is open, if the project has such options. It reads the project's options each time, since they change, and asks when it cannot tell which one is meant. It needs the `project` scope: `gh auth refresh -s project`.
+
 ## Why it is split this way
 
 - **Planning and implementing are one session** — whoever read the code and wrote the plan carries it out and can correct it on the way. A subagent would start cold, read the same files again and hand back a summary. Delegation stays possible where it pays: `--delegate`, bulk work, very long tickets.

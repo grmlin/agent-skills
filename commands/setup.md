@@ -20,6 +20,7 @@ Inspect the repo (read-only) against these checks:
 1. **Repo baseline (auto-detect for team & solo repos):**
    - Default branch: `git symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null | sed 's|^origin/||'` (fallback: `gh repo view --json defaultBranchRef --jq .defaultBranchRef.name`).
    - Existing commit convention: inspect `git log --format=%s -20` (Conventional Commits vs. plain sentences vs. ticket prefix) so `.claude/workflow.md` only sets an override when the repo differs from Conventional Commits.
+   - Where the issues live: if this repository has issues turned off (`gh repo view --json hasIssuesEnabled`) or the team keeps them in one central repository, plan the local setting `git config grmlin.issues <owner/name>` (outside the PR; for a whole workspace the `includeIf` form in the plugin's README). The issue template (check 5) then belongs in that central repository, not here. If the issues sit on a GitHub project, check that `gh auth status` lists the `project` scope (else: `gh auth refresh -s project`).
    - Check whether `.claude/workflow.md` is tracked or ignored/excluded (`git check-ignore -v .claude/workflow.md`). If it is excluded in `.git/info/exclude`, flag this explicitly so the user decides whether to start tracking it or keep it local in the main checkout (untracked files are not copied into new worktrees).
 2. **Single source of truth (`AGENTS.md` + `CLAUDE.md`):**
    - Does `AGENTS.md` exist and stay concise (target ≤ 100 lines: overview, architecture rules, conventions, verification commands)?

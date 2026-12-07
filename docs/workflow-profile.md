@@ -13,7 +13,7 @@ Use these headings in this order. Leave a section out when the plugin default is
 # Workflow profile
 
 ## Repo
-Absolute path (or `.`), GitHub repo (`owner/name`) if `gh` needs `-R`, language rules (e.g. English code/GitHub, German docs — omit if all English).
+Absolute path (or `.`), GitHub repo (`owner/name`) if `gh` needs `-R`, language rules (e.g. English code/GitHub, German docs — omit if all English). A central issue repository is not set here but with `git config grmlin.issues <owner/name>`, because the `ticket` script and the Rex actions read it too. A project whose status names `/ticket` cannot tell apart goes here as well (e.g. "in progress = `Doing`").
 
 ## Read first
 What `/ticket` reads in step 1 besides the issue and `AGENTS.md`: active `tasks/lessons.md`, modular `docs/design/` sections (only the touched ones), touched ADRs or active contracts in `docs/formats/`.

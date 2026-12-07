@@ -37,6 +37,11 @@ Subagents: `grmlin:change-reviewer` for every review, and `grmlin:implementer` o
    - If a linked worktree for `ticket/<nr>-*` or `spike/<nr>-*` already exists, resume work there: load the `EnterWorktree` tool (if deferred) and enter that worktree path.
    - If the two paths above differ, you are already inside a linked worktree (e.g. opened via Orca or Herdr): reuse it directly — never nest a worktree inside a worktree. If it has unrelated uncommitted changes, **stop and ask**.
    - If you are in the main checkout: by default you will work in a new isolated worktree (leaving the main checkout untouched). Only block on dirty files in the main checkout if `--in-place` was explicitly passed. Run `git fetch origin <default-branch>` so evidence and worktree creation use the current remote base.
+5. **Where the issues live.** A team that keeps its issues in one central repository sets it once:
+   ```bash
+   echo "${GRMLIN_ISSUES:-$(git config --get grmlin.issues)}"   # → <issues_repo> (owner/name), empty: this repository
+   ```
+   With an `<issues_repo>`, pass `-R <issues_repo>` to every `gh issue` command of this ticket (here and in the skills it loads), and write the issue as `<issues_repo>#<nr>` wherever it is referenced from this repository (PR body, commits). Code, branch, worktree and PR stay in this repository; the bundled script reads the same setting.
 
 ## 1. Read the ticket, determine the type, and gather evidence
 
@@ -45,6 +50,8 @@ gh issue view <nr> --json number,title,body,labels,state,comments
 ```
 
 If the issue is closed, missing, or blocked by an open issue, stop and say so.
+
+**Project status.** If the issue is on a GitHub project (`gh issue view <nr> --json projectItems`), move it to the status that means it is being worked on, now, before planning. Projects change, so never assume names: read the project's current fields and options (`gh project field-list <project-nr> --owner <owner> --format json`), take the field that holds the work state (usually `Status`) and the option that clearly means "in progress". If none or several fit, ask the user once. Set it with `gh project item-edit <project-nr> --owner <owner> --url <issue-url> --field <field> --value <option>`. If `gh` lacks the `project` scope, tell the user to run `gh auth refresh -s project`; if it does not know `--field`, to update `gh`. Either way, go on without the status. Never set a "done" status: merging closes the issue, and the project's own automation takes it from there.
 
 1. Read `AGENTS.md` (fallback `CLAUDE.md`) and only the relevant sections listed in profile `## Read first`.
 2. Determine the ticket type (`standard` | `spike` | `decision` | `design`) from explicit flags or the issue's scope; an issue labelled `design`, or one whose result is drawings on the design canvas, is `design`. **For a `design` ticket, load the skill `grmlin:design` now:** it says what changes in Sections 2, 3, 5 and 6.
@@ -80,7 +87,7 @@ Unless profile `## Open questions` explicitly sets `off`: if the issue's `## Ope
 → profile `## Branch and worktree` (fallback: `## Branch`)
 
 Then tailor the plan to the ticket type (verifying entry points `path:line` inside `worktree_path`). Keep it as short as the ticket allows: a change to one or two files needs a few lines — entry points, the exact change, the verification command — not every item below.
-- **`standard`:** Entry points (`path:line`), verifiable acceptance criteria (the ticket's checklist is the lower bound, not the upper bound — rephrase vague items verifiably), decomposition into logical tasks (= one commit each), which tasks — if any — are delegated and why, with model + effort for those (default: none; see Section 4), named TDD seams (`grmlin:tdd`) or diagnosis loop (`grmlin:diagnose` for bugs/flakes/slowdowns), explicit manual/device check (or explicitly none), whether a targeted visual screenshot check applies (UI/rendering changes only), and any blockers or conflicts with existing decisions.
+- **`standard`:** Entry points (`path:line`), verifiable acceptance criteria (the ticket's checklist is the lower bound, not the upper bound — rephrase vague items verifiably), decomposition into logical tasks (= one commit each), which tasks — if any — are delegated and why, with model + effort for those (default: none; see Section 4), named TDD seams (`grmlin:tdd`) or diagnosis loop (`grmlin:diagnose` for bugs/flakes/slowdowns), explicit manual/device check (or explicitly none), whether a targeted visual screenshot check applies (UI/rendering changes only), any blockers or conflicts with existing decisions, and — if the ticket also needs changes in other repositories — which part is this repository's and which parts belong where (each is done by its own `/grmlin:ticket <nr>` run in that repository).
 - **`spike`:** Measurement question, throwaway variants/harness, exact counting basis / screenshot protocol, explicitly no PR to `<default-branch>`.
 - **`decision`:** Decision question, options with evidence/measurements, target doc/ADR path.
 
@@ -130,7 +137,8 @@ Task commits are local checkpoints (the PR is squash-merged by default), not a s
 
 - **`standard`, `decision`, `design`:**
   - Commit messages and PR titles default to **Conventional Commits** (`feat:`, `fix:`, `chore:`, `docs:`, `refactor:`, `test:`) unless profile `## Commit and PR` specifies otherwise.
-  - Once the review says `ship`: push the branch and open a PR against `<default-branch>`. The PR body ends with `Closes #<nr>` and includes: concise summary, relevant measurements/counts (with basis), what was verified, any unaddressed `SHOULD_FIX` notes (with `path:line`), the **manual/device check as a checkbox list** (ticked on the PR before merge), and for visual/UI tickets a brief note of the verified views and local `/tmp/…` screenshot path (since `gh` cannot upload images directly).
+  - Once the review says `ship`: push the branch and open a PR against `<default-branch>`. The PR body ends with `Closes #<nr>` (`Closes <issues_repo>#<nr>` with a central issue repository) — or, when the plan names parts in other repositories, `Refs` instead of `Closes`, and the body names those parts: the issue stays open, and the user closes it once every part is merged. It includes: concise summary, relevant measurements/counts (with basis), what was verified, any unaddressed `SHOULD_FIX` notes (with `path:line`), the **manual/device check as a checkbox list** (ticked on the PR before merge), and for visual/UI tickets a brief note of the verified views and local `/tmp/…` screenshot path (since `gh` cannot upload images directly).
+  - If the issue is on a GitHub project, move it to the option that clearly means "in review", if the project has one (same lookup as in Section 1); otherwise leave it. When the plan names parts in other repositories, leave it at "in progress" and say in the report which parts are still open.
   - Check CI status after opening the PR (`gh pr checks <pr> --watch` if workflows exist, or check current status if none/long-running) and include the result in the final report; if a CI check fails, report the failure explicitly instead of claiming success.
   - **Never merge on your own.** Squash-merge only when the user explicitly says so in that moment **and** CI checks are green.
   - **Keep the ticket worktree until after merge** so the user can run device/manual checks or request follow-up fixes. When the user later asks to clean up, leave the worktree and run `"${CLAUDE_PLUGIN_ROOT}/scripts/ticket" rm <nr>` from `main_repo_path`. It removes worktree and branch once the PR is merged and nothing is uncommitted; if it refuses, relay why and pass `--force` only when the user says so.

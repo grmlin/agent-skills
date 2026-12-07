@@ -25,7 +25,7 @@ Code read while implementing can prove the plan wrong: the entry point is elsewh
 
 ## Ticket types
 
-- **`standard` / `small`:** the testing rules below.
+- **`standard`:** the testing rules below.
 - **`spike`:** reproducible measurements, benchmarks or comparison screenshots — no TDD dogma, no cleanup for the default branch. Record exact commands and counting bases under `VERIFIED`.
 - **`design`:** two kinds of task. *Boards:* build only the boards the plan names, as files in its `boards_path` (outside the worktree), in the canvas's own format and the style of the reference boards it names; follow the `## Design` section of `.claude/workflow.md`; run its board check if there is one. A sketch-stage board is deliberately rough: show the model on the named case, not every state. *Handoff:* write the handoff and decision updates inside the worktree from the boards in `boards_path` — every state, text and key in the handoff must be on a board; what the boards leave open goes under `LEFT_OUT`, never invented. No TDD, no code test suites.
 - **`decision`:** docs, ADR or spec work only. Verify every cited number, file path and rule against the actual repo or data (state counting bases); skip code tests unless docs checks apply.

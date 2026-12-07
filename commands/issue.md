@@ -39,7 +39,7 @@ For a **design issue** (its result is drawings on the design canvas): name the o
 
 Also propose:
 - **Title** (matching repo language rules — English on GitHub unless the profile says otherwise)
-- **Suggested ticket type** (`standard` | `small` | `spike` | `decision` | `design`) — informational only; do not invent new labels in team repos unless they already exist
+- **Suggested ticket type** (`standard` | `spike` | `decision` | `design`) — informational only; do not invent new labels in team repos unless they already exist
 - **Milestone** (if an active milestone fits) and optional **parent tracking issue** to link to
 
 ## 3. Confirm and create

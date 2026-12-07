@@ -19,17 +19,11 @@ Run **all** git, file and verification commands against the `worktree_path` give
 
 The assignment states which diff scope to inspect:
 
-- **`origin/<default-branch>...HEAD`** *(final review of the whole ticket — the normal case for `/ticket`)*:
+- **`origin/<default-branch>...HEAD`** *(the review of a whole ticket, from `/ticket`)*:
   ```bash
   git -C "<worktree_path>" status --porcelain && git -C "<worktree_path>" log --oneline origin/<default-branch>..HEAD && git -C "<worktree_path>" diff origin/<default-branch>...HEAD
   ```
   The task commits on this branch have **not** been reviewed individually — you are the only review they get. Uncommitted or untracked leftovers in `worktree_path` are a finding (`MUST_FIX`): they are not part of the ticket but would distort the verification chain. **Always** run the relevant verification chain yourself inside `worktree_path` — do not believe anyone's claim that it passed.
-
-- **`uncommitted`** *(per-task review before a commit, only for tasks `/ticket` flags)*:
-  ```bash
-  git -C "<worktree_path>" status --porcelain && git -C "<worktree_path>" diff && git -C "<worktree_path>" diff --staged
-  ```
-  Newly created, untracked files in `worktree_path` are part of the diff. **Always** run the relevant verification chain yourself inside `worktree_path` — do not believe a report that it passed.
 
 - **`pr:<nr>`** *(read-only PR review via `/review-pr`, with `pr_sha`)*:
   ```bash

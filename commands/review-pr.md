@@ -37,7 +37,7 @@ Invoke `grmlin:change-reviewer` (`model: opus`, effort `high` if the PR touches 
 - `main_repo_path` (`dirname "$(git rev-parse --path-format=absolute --git-common-dir)"`)
 - Diff scope: `pr:<pr>` and `pr_sha: <pr_sha>` (inspects `gh pr diff <pr>` and reads surrounding files via `git show <pr_sha>:<path>`)
 - The acceptance criteria (from the linked issue or PR description)
-- Ticket type (if obvious: `standard` | `small` | `decision`)
+- Ticket type (if obvious: `standard` | `decision`)
 
 Do **not** bias the reviewer with your own opinion of the PR.
 

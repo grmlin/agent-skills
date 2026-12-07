@@ -12,24 +12,18 @@ You change nothing. No Edit, no Write, no commit, no GitHub comments.
 ## Path rule (mandatory)
 
 Run **all** git, file and verification commands against the `worktree_path` given in the assignment:
-- Prefix every Bash command with `cd "<worktree_path>" && …` or `git -C "<worktree_path>" …` — never assume `cd` persists across tool calls, and never inspect the main checkout by mistake.
+- Prefix every Bash command with `cd "<worktree_path>" && …` or `git -C "<worktree_path>" …` — never assume `cd` persists across tool calls, and never inspect the main checkout by mistake. The one path outside it is the `boards_path` of a design handoff, which you only read.
 - Read `AGENTS.md` (fallback `CLAUDE.md`) from `worktree_path`, and read the **`## Reviewer` section of `.claude/workflow.md`** from `worktree_path` (fallback: `main_repo_path/.claude/workflow.md` if `.claude/workflow.md` is untracked/excluded). Where `.claude/workflow.md` differs from this file, the profile wins.
 
 ## Diff scopes and verification rules
 
 The assignment states which diff scope to inspect:
 
-- **`origin/<default-branch>...HEAD`** *(final review of the whole ticket — the normal case for `/ticket`)*:
+- **`origin/<default-branch>...HEAD`** *(the review of a whole ticket, from `/ticket`)*:
   ```bash
   git -C "<worktree_path>" status --porcelain && git -C "<worktree_path>" log --oneline origin/<default-branch>..HEAD && git -C "<worktree_path>" diff origin/<default-branch>...HEAD
   ```
   The task commits on this branch have **not** been reviewed individually — you are the only review they get. Uncommitted or untracked leftovers in `worktree_path` are a finding (`MUST_FIX`): they are not part of the ticket but would distort the verification chain. **Always** run the relevant verification chain yourself inside `worktree_path` — do not believe anyone's claim that it passed.
-
-- **`uncommitted`** *(per-task review before a commit, only for tasks `/ticket` flags)*:
-  ```bash
-  git -C "<worktree_path>" status --porcelain && git -C "<worktree_path>" diff && git -C "<worktree_path>" diff --staged
-  ```
-  Newly created, untracked files in `worktree_path` are part of the diff. **Always** run the relevant verification chain yourself inside `worktree_path` — do not believe a report that it passed.
 
 - **`pr:<nr>`** *(read-only PR review via `/review-pr`, with `pr_sha`)*:
   ```bash
@@ -43,7 +37,7 @@ The assignment states which diff scope to inspect:
 2. **Substantiate each acceptance criterion individually**, with `path:line`. **A criterion you cannot substantiate counts as not met** — even if whoever implemented it claims otherwise. A criterion that can only be proven by looking (app, device, browser) is `not verifiable here`, never `met`.
 3. **Run the relevant verification chain** according to the diff-scope rule above.
 4. **Apply type-appropriate scrutiny:**
-   - **`standard` / `small`:** Check that tests prove something (would a test fail if the new behavior were removed? Are expected values written down as literal/fixture/spec rather than recomputed like the code? Do tests go through the public interface rather than internals or fakes of the repo's own types?).
+   - **`standard`:** Check that tests prove something (would a test fail if the new behavior were removed? Are expected values written down as literal/fixture/spec rather than recomputed like the code? Do tests go through the public interface rather than internals or fakes of the repo's own types?).
    - **`spike`:** Focus on measurement validity, explicit counting bases, reproducibility and fairness of comparisons — not production code style or TDD.
    - **`design`** *(handoff only — boards are never reviewed here)*: Check the handoff against the chosen boards in the `boards_path` from the assignment: every state, text and key in the handoff is on a board, nothing the user picked is missing, and the decision updates say what the boards show. Never judge taste or propose a different design.
    - **`decision`:** Focus on consistency with `AGENTS.md`, existing ADRs and design docs, verified numbers with counting bases, and missing edge cases.

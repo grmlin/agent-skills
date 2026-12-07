@@ -5,7 +5,7 @@ argument-hint: [short idea or problem description]
 
 # /issue
 
-Turn **$ARGUMENTS** (or the topic from the current conversation) into a clean, verifiable GitHub issue — grounded in the actual repo, with zero `tasks/todo.md` bookkeeping PRs.
+Turn **$ARGUMENTS** (or the topic from the current conversation) into a clean, verifiable GitHub issue, grounded in the actual repo.
 
 ## 1. Read context and gather evidence
 
@@ -39,7 +39,7 @@ For a **design issue** (its result is drawings on the design canvas): name the o
 
 Also propose:
 - **Title** (matching repo language rules — English on GitHub unless the profile says otherwise)
-- **Suggested ticket type** (`standard` | `small` | `spike` | `decision` | `design`) — informational only; do not invent new labels in team repos unless they already exist
+- **Suggested ticket type** (`standard` | `spike` | `decision` | `design`) — informational only; do not invent new labels in team repos unless they already exist
 - **Milestone** (if an active milestone fits) and optional **parent tracking issue** to link to
 
 ## 3. Confirm and create
@@ -48,5 +48,5 @@ Show the full draft to the user and wait for a quick go-ahead (or edits).
 
 Once confirmed:
 1. Create the issue via `gh issue create --title … --body-file …` (adding `--milestone` / existing `--label` only if confirmed).
-2. If the user wants it linked to a parent tracking issue, append `- [ ] #<new-nr>` to that parent issue via `gh issue edit` — never open a PR just to record an issue number in a markdown file.
+2. If the user wants it linked to a parent tracking issue, append `- [ ] #<new-nr>` to that parent issue via `gh issue edit`.
 3. Return the issue number and URL.

@@ -1,7 +1,7 @@
 {
   "name": "grmlin",
-  "version": "2.3.0",
-  "description": "Issue-to-PR workflow (/ticket, /issue, /setup, /review-pr) that plans and implements in one session and has every ticket reviewed by the change-reviewer subagent, plus implement, tdd and diagnose skills.",
+  "version": "2.4.0",
+  "description": "Issue-to-PR workflow (/ticket, /issue, /setup, /review-pr) that plans and implements in one session and has every ticket reviewed by the change-reviewer subagent, plus implement, design, tdd and diagnose skills.",
   "author": {
     "name": "grmlin"
   },
@@ -9,6 +9,7 @@
   "license": "MIT",
   "skills": [
     "./skills/implement",
+    "./skills/design",
     "./skills/tdd",
     "./skills/diagnose"
   ]

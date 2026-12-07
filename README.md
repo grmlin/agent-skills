@@ -4,15 +4,16 @@ Personal Claude Code plugin `grmlin`: a GitHub-issue-driven workflow with an ind
 
 | Part | Name in Claude Code | Use |
 | --- | --- | --- |
-| `commands/ticket.md` | `/grmlin:ticket <nr> [--go] [--small \| --spike \| --decision \| --design] [--delegate] [--in-place]` | The workflow: works in an isolated worktree by default (`~/.worktrees/<repo>/…` from `origin/<default-branch>`, or reuses an active Orca/Herdr worktree), checks evidence, clears open questions, plans, implements and commits task by task in the same session, has the whole ticket reviewed once at the end by a subagent (single tasks only where the risk warrants it), opens a PR (or posts spike findings). Design tickets (`--design`) run in stages instead: a rough sketch of the core model, the user's pick, details for the chosen model, then the handoff. With `--delegate`, every task goes to an `implementer` subagent instead. |
+| `commands/ticket.md` | `/grmlin:ticket <nr> [--go] [--spike \| --decision \| --design] [--delegate] [--in-place]` | The workflow: works in an isolated worktree by default (`~/.worktrees/<repo>/…` from `origin/<default-branch>`, or reuses an active Orca/Herdr worktree), checks evidence, clears open questions, plans, implements and commits task by task in the same session, has the whole ticket reviewed once at the end by a subagent, opens a PR (or posts spike findings). Design tickets (`--design`) run in stages instead, by the skill `grmlin:design`. With `--delegate`, every task goes to an `implementer` subagent instead. |
 | `commands/issue.md` | `/grmlin:issue [idea]` | Inspects code/data briefly, drafts a structured GitHub issue (`Goal`, `Context / Evidence`, `Acceptance criteria`, `Open questions`, `Depends on`), and creates it via `gh`. |
 | `commands/setup.md` | `/grmlin:setup [--audit-only] [--in-place]` | Audits a repo against the current plugin version (`AGENTS.md`, `CLAUDE.md`, `.claude/workflow.md`, issue template, hygiene, squash-merged worktrees) and opens a setup/migration PR. |
 | `commands/review-pr.md` | `/grmlin:review-pr <pr>` | Optional read-only PR review via `change-reviewer` (reads exact PR files via the fetched commit SHA and reports CI checks). For colleagues' PRs or manual PRs — not needed for PRs already built by `/grmlin:ticket`. |
-| `agents/implementer.md` | `grmlin:implementer` | Optional: implements one delegated task inside the assigned worktree, by the rules of `grmlin:implement`. Never commits. Used with `--delegate`, for parallel tasks, bulk work or very long tickets. |
+| `agents/implementer.md` | `grmlin:implementer` | Optional: implements one delegated task inside the assigned worktree, by the rules of `grmlin:implement`. Never commits. Used with `--delegate`, for bulk work or very long tickets. |
 | `agents/change-reviewer.md` | `grmlin:change-reviewer` | Reviews a diff against acceptance criteria with fresh eyes, without knowing the reasoning behind the plan. |
 | `scripts/ticket` | `ticket <nr> [agent]` in any terminal | One worktree per issue, without a Claude session: creates or reuses `~/.worktrees/<repo>/ticket-<nr>-<slug>` and starts Claude, Codex or any other agent in it. `/grmlin:ticket` calls the same script. See [The `ticket` script](#the-ticket-script). |
 | `rex/tickets.lua` | Rex actions `Ticket: …` | Optional: start tickets and manage their worktrees from the Rex command palette. |
 | `skills/implement` | `grmlin:implement` | The rules for carrying out a planned task: smallest change, verification chain before the commit, deviations and leftovers named. Loaded by `/grmlin:ticket` and by `implementer`. |
+| `skills/design` | `grmlin:design` | The staged flow of a design ticket: a rough sketch of the core model, the user's pick, details for the chosen model, then the handoff. Loaded only for design tickets. |
 | `skills/tdd` | `grmlin:tdd` | Test-first discipline: red → green → tidy new code in vertical slices at named seams. |
 | `skills/diagnose` | `grmlin:diagnose` | Bug, flake, visual and performance diagnosis: red feedback loop first, then hypotheses, then a test-first fix. |
 
@@ -27,9 +28,9 @@ A repo must not keep its own `.claude/commands/ticket.md`, `.claude/agents/imple
 
 ## Why it is split this way
 
-- **Planning and implementing are one session** — whoever read the code and wrote the plan carries it out and can correct it on the way. A subagent would start cold, read the same files again and hand back a summary. Delegation stays possible where it pays: `--delegate`, parallel tasks, bulk work, very long tickets.
+- **Planning and implementing are one session** — whoever read the code and wrote the plan carries it out and can correct it on the way. A subagent would start cold, read the same files again and hand back a summary. Delegation stays possible where it pays: `--delegate`, bulk work, very long tickets.
 - **Implementing and reviewing are separate** — the reviewer does not know the reasoning behind the plan and so does not fall for it. No ticket skips this review.
-- **Reviewing and shipping are separate** — task commits are local checkpoints; nothing is pushed or opened as a PR before the reviewer says `ship`. One review of the whole ticket is the default; a task is reviewed on its own only where the risk warrants it (core paths, tasks others build on, reported deviations).
+- **Reviewing and shipping are separate** — task commits are local checkpoints; nothing is pushed or opened as a PR before the reviewer says `ship`.
 
 ## Install
 

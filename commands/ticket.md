@@ -100,14 +100,9 @@ Implement in this session by default: a subagent starts cold, reads the same fil
 - **Bulk work you do not need in your context:** fully pinned-down work with a lot of output and no judgment (mass renames, generated fixtures, entering many texts, a set of design boards).
 - **Context is the limit:** the ticket is long enough that this session has already compacted or soon will; delegate the remaining tasks that stand on their own.
 
-Model and effort per delegated task (fix assignments included):
-- **Sonnet:** fully pinned-down work with no design judgment (moving files, adding tests for specified behavior, entering texts, updating docs, exact wiring). Pass no `effort`.
-- **Opus, effort `medium`:** ordinary logic and UI needing judgment off the core paths.
-- **Opus, effort `high`:** core paths, contracts, formats, geometry/state machines, security, shaders, input, migrations, ADRs/design docs.
-- **When in doubt, one step up** — state the reason in the plan, otherwise use the lower step. **"Too big for Opus" does not exist:** slice narrower instead of raising effort.
-- → profile `## Models` (its core paths also decide review effort and per-task reviews in Section 5, delegated or not)
+Model per delegated task: pass `model: sonnet` for fully pinned-down work with no judgment in it; otherwise leave the implementer's own model and pass effort `high` on core paths (contracts, formats, migrations, security), else `medium`. Where the profile's `## Models` lists what goes to which model in this repo, follow it. A task that seems too big for one assignment is sliced narrower, not given more effort.
 
-Always pass `model` explicitly (`sonnet` or `opus`), and pass `effort` explicitly on every Opus call.
+→ profile `## Models` (its core paths also decide review effort and per-task reviews in Section 5, delegated or not)
 
 **Each assignment stands on its own** (the subagent does not see this conversation). Always include:
 - `worktree_path` (absolute path where all file/git/test operations must happen)

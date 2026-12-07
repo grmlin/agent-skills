@@ -8,7 +8,7 @@ Personal Claude Code plugin `grmlin`: a GitHub-issue-driven workflow with an ind
 | `commands/issue.md` | `/grmlin:issue [idea]` | Inspects code/data briefly, drafts a structured GitHub issue (`Goal`, `Context / Evidence`, `Acceptance criteria`, `Open questions`, `Depends on`), and creates it via `gh`. |
 | `commands/setup.md` | `/grmlin:setup [--audit-only] [--in-place]` | Audits a repo against the current plugin version (`AGENTS.md`, `CLAUDE.md`, `.claude/workflow.md`, issue template, hygiene, squash-merged worktrees) and opens a setup/migration PR. |
 | `commands/review-pr.md` | `/grmlin:review-pr <pr>` | Optional read-only PR review via `change-reviewer` (reads exact PR files via the fetched commit SHA and reports CI checks). For colleagues' PRs or manual PRs — not needed for PRs already built by `/grmlin:ticket`. |
-| `agents/implementer.md` | `grmlin:implementer` | Optional: implements one delegated task inside the assigned worktree, by the rules of `grmlin:implement`. Never commits. Used with `--delegate`, for parallel tasks, bulk work or very long tickets. |
+| `agents/implementer.md` | `grmlin:implementer` | Optional: implements one delegated task inside the assigned worktree, by the rules of `grmlin:implement`. Never commits. Used with `--delegate`, for bulk work or very long tickets. |
 | `agents/change-reviewer.md` | `grmlin:change-reviewer` | Reviews a diff against acceptance criteria with fresh eyes, without knowing the reasoning behind the plan. |
 | `scripts/ticket` | `ticket <nr> [agent]` in any terminal | One worktree per issue, without a Claude session: creates or reuses `~/.worktrees/<repo>/ticket-<nr>-<slug>` and starts Claude, Codex or any other agent in it. `/grmlin:ticket` calls the same script. See [The `ticket` script](#the-ticket-script). |
 | `rex/tickets.lua` | Rex actions `Ticket: …` | Optional: start tickets and manage their worktrees from the Rex command palette. |
@@ -27,7 +27,7 @@ A repo must not keep its own `.claude/commands/ticket.md`, `.claude/agents/imple
 
 ## Why it is split this way
 
-- **Planning and implementing are one session** — whoever read the code and wrote the plan carries it out and can correct it on the way. A subagent would start cold, read the same files again and hand back a summary. Delegation stays possible where it pays: `--delegate`, parallel tasks, bulk work, very long tickets.
+- **Planning and implementing are one session** — whoever read the code and wrote the plan carries it out and can correct it on the way. A subagent would start cold, read the same files again and hand back a summary. Delegation stays possible where it pays: `--delegate`, bulk work, very long tickets.
 - **Implementing and reviewing are separate** — the reviewer does not know the reasoning behind the plan and so does not fall for it. No ticket skips this review.
 - **Reviewing and shipping are separate** — task commits are local checkpoints; nothing is pushed or opened as a PR before the reviewer says `ship`. One review of the whole ticket is the default; a task is reviewed on its own only where the risk warrants it (core paths, tasks others build on, reported deviations).
 

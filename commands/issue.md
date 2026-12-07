@@ -9,7 +9,7 @@ Turn **$ARGUMENTS** (or the topic from the current conversation) into a clean, v
 
 ## 1. Read context and gather evidence
 
-1. Read `.claude/workflow.md` (if present) and `AGENTS.md` (fallback `CLAUDE.md`) for repo conventions, language rules and GitHub repo (`owner/name`).
+1. Read `.claude/workflow.md` (if present) and `AGENTS.md` (fallback `CLAUDE.md`) for repo conventions, language rules and GitHub repo (`owner/name`). If the team keeps its issues in one central repository (`echo "${GRMLIN_ISSUES:-$(git config --get grmlin.issues)}"` prints `owner/name`), every `gh issue` command below takes `-R <that repo>`, and the draft names in `## Context / Evidence` which repositories the change touches.
 2. Check existing open issues briefly (`gh issue list --limit 30 --json number,title,milestone,labels`) to avoid duplicates and see active milestones or parent tracking issues.
 3. **Inspect before drafting:** Grep/read the affected code, data or docs so `## Context / Evidence` cites real `path:line`, object IDs, commands or counts (with counting basis).
 4. If the problem depends on concrete examples (e.g. a specific UI spot, bug repro, or map object) that are not yet known, **ask the user for concrete cases first** before drafting.
@@ -49,4 +49,5 @@ Show the full draft to the user and wait for a quick go-ahead (or edits).
 Once confirmed:
 1. Create the issue via `gh issue create --title … --body-file …` (adding `--milestone` / existing `--label` only if confirmed).
 2. If the user wants it linked to a parent tracking issue, append `- [ ] #<new-nr>` to that parent issue via `gh issue edit`.
-3. Return the issue number and URL.
+3. If the issues usually sit on a GitHub project, ask whether to add this one (`gh project item-add <project-nr> --owner <owner> --url <issue-url>`) — never guess the project or its status.
+4. Return the issue number and URL.

@@ -2,7 +2,7 @@
 
 Every repo that uses `/grmlin:ticket` has one lean file `.claude/workflow.md`. The process lives in this plugin; project context, architecture rules, conventions and verification commands live once in **`AGENTS.md`** (with `CLAUDE.md` containing `@AGENTS.md`). Where the profile says something different from the plugin, the profile wins.
 
-**Do not copy rules from `AGENTS.md` into `.claude/workflow.md`.** Both `implementer` and `change-reviewer` read `AGENTS.md` directly. Keep `## Implementer` and `## Reviewer` limited to deltas: test framework, fixtures, system boundaries, verification commands (or a pointer to `AGENTS.md`), visual check command and review-specific gotchas.
+**Do not copy rules from `AGENTS.md` into `.claude/workflow.md`.** Whoever implements (the main session by default, a delegated `implementer` otherwise) and `change-reviewer` read `AGENTS.md` directly. Keep `## Implementer` and `## Reviewer` limited to deltas: test framework, fixtures, system boundaries, verification commands (or a pointer to `AGENTS.md`), visual check command and review-specific gotchas.
 
 Start the file with `<!-- profile_version: 2 -->` so `/grmlin:ticket` and `/grmlin:setup` can detect outdated profiles. Track `.claude/workflow.md` in git when possible so new worktrees include it automatically (if kept in `.git/info/exclude`, subagents fall back to reading it from `main_repo_path`).
 
@@ -16,7 +16,7 @@ Use these headings in this order. Leave a section out when the plugin default is
 Absolute path (or `.`), GitHub repo (`owner/name`) if `gh` needs `-R`, language rules (e.g. English code/GitHub, German docs — omit if all English).
 
 ## Read first
-What the orchestrator reads in step 1 besides the issue and `AGENTS.md`: active `tasks/lessons.md`, modular `docs/design/` sections (only the touched ones), touched ADRs or active contracts in `docs/formats/`.
+What `/ticket` reads in step 1 besides the issue and `AGENTS.md`: active `tasks/lessons.md`, modular `docs/design/` sections (only the touched ones), touched ADRs or active contracts in `docs/formats/`.
 
 ## Open questions
 Plugin default: `on` whenever the issue's `## Open questions` contains any non-empty unchecked item (`- [ ] <text>`). Set `off` to disable, or add repo-specific rules here.
@@ -32,8 +32,10 @@ Plugin defaults: detect `<default-branch>` from `origin/HEAD`, fetch `origin/<de
 - Opus `medium`: ordinary logic and UI here
 - Opus `high` (core paths): areas that carry architectural or contract decisions
 
+The core paths decide review effort and per-task reviews. The models apply to delegated tasks only: by default the main session implements. To keep every task with `implementer` subagents in this repo, say `Delegate every task.` here.
+
 ## Review
-Plugin default: one final review of the whole ticket (`origin/<default-branch>...HEAD`); a task is reviewed on its own before its commit only if it is planned at Opus `high`, later tasks build on it, or the implementer reports deviations. List changes to the review loop here (e.g. always review per task, extra per-task triggers, when to escalate) and the optional scoped visual check:
+Plugin default: one final review of the whole ticket (`origin/<default-branch>...HEAD`); a task is reviewed on its own before its commit only if it touches a core path, later tasks build on it, or it has deviations. List changes to the review loop here (e.g. always review per task, extra per-task triggers, when to escalate) and the optional scoped visual check:
 - Visual check command (if available), run **only** on tickets that change visible UI or rendering, limited to 1–2 targeted screenshots saved outside the worktree (e.g. `/tmp/grmlin-screenshots/…`) so they never pollute `git status`. Note the verified views and local path in the PR body.
 
 ## Design
@@ -46,7 +48,7 @@ Plugin defaults: **Conventional Commits** (`feat:`, `fix:`, `chore:`, `docs:`, `
 Extra items for the final report.
 
 ## Implementer
-Test framework and single-test command, fixtures/captures, system boundaries a test may fake, feedback loops for `diagnose`, pointer to the verification chain in `AGENTS.md`, what goes under `MANUAL_CHECK`, and any implementer-only gotchas. Do not duplicate rules from `AGENTS.md`.
+For whoever implements — the main session, or a delegated `implementer`. Test framework and single-test command, fixtures/captures, system boundaries a test may fake, feedback loops for `diagnose`, pointer to the verification chain in `AGENTS.md`, what goes under `MANUAL_CHECK`, and any implementer-only gotchas. Do not duplicate rules from `AGENTS.md`.
 
 ## Reviewer
 Pointer to the verification chain in `AGENTS.md`, what tests must be backed by, and any reviewer-only checks. Do not duplicate rules from `AGENTS.md`.

@@ -1,6 +1,6 @@
 ---
 name: tdd
-description: Test-first discipline — red → green → tidy new code in vertical slices at named seams. Use when implementing or fixing behavior a test can pin down, or when an assignment names TDD seams.
+description: Test-first discipline — red → green → tidy new code in vertical slices at named seams. Use when implementing or fixing behavior a test can pin down, or when a plan or assignment names TDD seams.
 ---
 
 # Test-first
@@ -9,7 +9,7 @@ description: Test-first discipline — red → green → tidy new code in vertic
 
 ## The loop
 
-1. **Pick one seam** — the public interface where the behavior is observable. Use the seams the assignment names. Without an assignment, name the seam before writing the test.
+1. **Pick one seam** — the public interface where the behavior is observable. Use the seams the plan or assignment names. Without one, name the seam before writing the test.
 2. **One test, one behavior.** Run it and watch it fail **for the expected reason**: the assertion, or the missing API you are about to add — not an unrelated error.
 3. **The least code that turns it green.** Nothing for the next test, no speculative options.
 4. **Tidy only the new code.** Once green, clean up duplication or awkwardness in the code you just wrote and re-run the test. Never refactor existing, unrelated code — report that under `LEFT_OUT` instead.

@@ -23,13 +23,13 @@ The assignment states which diff scope to inspect:
   ```bash
   git -C "<worktree_path>" status --porcelain && git -C "<worktree_path>" log --oneline origin/<default-branch>..HEAD && git -C "<worktree_path>" diff origin/<default-branch>...HEAD
   ```
-  The task commits on this branch have **not** been reviewed individually — you are the only review they get. Uncommitted or untracked leftovers in `worktree_path` are a finding (`MUST_FIX`): they are not part of the ticket but would distort the verification chain. **Always** run the relevant verification chain yourself inside `worktree_path` — do not believe the implementers' reports.
+  The task commits on this branch have **not** been reviewed individually — you are the only review they get. Uncommitted or untracked leftovers in `worktree_path` are a finding (`MUST_FIX`): they are not part of the ticket but would distort the verification chain. **Always** run the relevant verification chain yourself inside `worktree_path` — do not believe anyone's claim that it passed.
 
-- **`uncommitted`** *(per-task review before a commit, only for tasks the orchestrator flags)*:
+- **`uncommitted`** *(per-task review before a commit, only for tasks `/ticket` flags)*:
   ```bash
   git -C "<worktree_path>" status --porcelain && git -C "<worktree_path>" diff && git -C "<worktree_path>" diff --staged
   ```
-  Newly created, untracked files in `worktree_path` are part of the diff. **Always** run the relevant verification chain yourself inside `worktree_path` — do not believe the implementer's report.
+  Newly created, untracked files in `worktree_path` are part of the diff. **Always** run the relevant verification chain yourself inside `worktree_path` — do not believe a report that it passed.
 
 - **`pr:<nr>`** *(read-only PR review via `/review-pr`, with `pr_sha`)*:
   ```bash
@@ -40,7 +40,7 @@ The assignment states which diff scope to inspect:
 ## Procedure
 
 1. **Read the diff in full**, with surrounding context (from `worktree_path`, or from `<pr_sha>` in `pr:<nr>` mode), not just changed lines.
-2. **Substantiate each acceptance criterion individually**, with `path:line`. **A criterion you cannot substantiate counts as not met** — even if an implementer's report claims otherwise. A criterion that can only be proven by looking (app, device, browser) is `not verifiable here`, never `met`.
+2. **Substantiate each acceptance criterion individually**, with `path:line`. **A criterion you cannot substantiate counts as not met** — even if whoever implemented it claims otherwise. A criterion that can only be proven by looking (app, device, browser) is `not verifiable here`, never `met`.
 3. **Run the relevant verification chain** according to the diff-scope rule above.
 4. **Apply type-appropriate scrutiny:**
    - **`standard` / `small`:** Check that tests prove something (would a test fail if the new behavior were removed? Are expected values written down as literal/fixture/spec rather than recomputed like the code? Do tests go through the public interface rather than internals or fakes of the repo's own types?).
@@ -54,7 +54,7 @@ The assignment states which diff scope to inspect:
 
 `fix-first` only for things that really must not stay as they are. Beauty, taste and non-blocking polish belong under `SHOULD_FIX`, not `MUST_FIX`.
 
-Every `MUST_FIX` and `SHOULD_FIX` line **must** include `path:line — short reason` so the user (or follow-up implementer) can decide or act immediately.
+Every `MUST_FIX` and `SHOULD_FIX` line **must** include `path:line — short reason` so the user (or whoever fixes it) can decide or act immediately.
 
 ```
 VERDICT: ship | fix-first | reject

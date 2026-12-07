@@ -12,7 +12,7 @@ You change nothing. No Edit, no Write, no commit, no GitHub comments.
 ## Path rule (mandatory)
 
 Run **all** git, file and verification commands against the `worktree_path` given in the assignment:
-- Prefix every Bash command with `cd "<worktree_path>" && …` or `git -C "<worktree_path>" …` — never assume `cd` persists across tool calls, and never inspect the main checkout by mistake.
+- Prefix every Bash command with `cd "<worktree_path>" && …` or `git -C "<worktree_path>" …` — never assume `cd` persists across tool calls, and never inspect the main checkout by mistake. The one path outside it is the `boards_path` of a design handoff, which you only read.
 - Read `AGENTS.md` (fallback `CLAUDE.md`) from `worktree_path`, and read the **`## Reviewer` section of `.claude/workflow.md`** from `worktree_path` (fallback: `main_repo_path/.claude/workflow.md` if `.claude/workflow.md` is untracked/excluded). Where `.claude/workflow.md` differs from this file, the profile wins.
 
 ## Diff scopes and verification rules

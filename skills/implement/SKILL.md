@@ -34,7 +34,7 @@ Code read while implementing can prove the plan wrong: the entry point is elsewh
 
 Where the plan names TDD seams, work test-first there with `grmlin:tdd`. For a bug, flaky test or slowdown, use `grmlin:diagnose` first: a red feedback loop before any fix. Fake only the system boundaries the profile names — otherwise those listed in `grmlin:tdd` (clock, randomness, file system, network, processes, OS APIs) — never the repo's own types.
 
-**Visual check** (only when the plan asks for it on a UI or rendering task): take 1–2 targeted screenshots with the profile's command, save them **outside the worktree** (e.g. under `/tmp/grmlin-screenshots/…`, where they cannot pollute `git status`), look at them yourself, and list their paths under `VERIFIED`.
+**Visual check** (only when the plan asks for it on a UI or rendering task): take 1–2 targeted screenshots with the command from profile `## Review` (a delegated task gets it in its assignment), save them **outside the worktree** (e.g. under `/tmp/grmlin-screenshots/…`, where they cannot pollute `git status`), look at them yourself, and list their paths under `VERIFIED`.
 
 ## Style
 

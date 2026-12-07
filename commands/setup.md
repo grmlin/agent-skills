@@ -25,6 +25,7 @@ Inspect the repo (read-only) against these checks:
    - Does `AGENTS.md` exist and stay concise (target ≤ 100 lines: overview, architecture rules, conventions, verification commands)?
    - Does `CLAUDE.md` contain solely `@AGENTS.md`?
    - If both exist with divergent content (e.g. stale `AGENTS.md`, newer `CLAUDE.md`), flag the exact drift and plan to consolidate into `AGENTS.md` + `@AGENTS.md` in `CLAUDE.md`.
+   - Flag sentences in `AGENTS.md`, `CLAUDE.md` or `.claude/README.md` that restate how the plugin works (who plans, who implements, who reviews — e.g. "the orchestrator writes no code" or "delegates to `grmlin:implementer`"): they drift with every plugin release and read as project rules. Plan to replace them with a pointer to `/grmlin:ticket`.
 3. **Workflow profile (`.claude/workflow.md`):**
    - Read `${CLAUDE_PLUGIN_ROOT}/docs/workflow-profile.md` and check `.claude/workflow.md` for `<!-- profile_version: 2 -->` and the v2 headings (`Repo`, `Read first`, `Open questions`, `Plan`, `Branch and worktree`, `Models`, `Review`, `Design` (only for repos with design tickets), `Commit and PR`, `Report`, `Implementer`, `Reviewer` — omitting sections where the plugin default applies).
    - Flag any project rules duplicated from `AGENTS.md` inside `## Implementer` or `## Reviewer` so they can be stripped to deltas only.

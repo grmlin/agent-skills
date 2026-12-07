@@ -103,7 +103,7 @@ Model per delegated task: pass `model: sonnet` for fully pinned-down work with n
 **Each assignment stands on its own** (the subagent does not see this conversation). Always include:
 - `worktree_path` (absolute path where all file/git/test operations must happen)
 - `main_repo_path` (so the subagent can still read `.claude/workflow.md` if it is untracked/excluded in `.git/info/exclude`)
-- Ticket number, ticket type (`standard`/`spike`/`decision`/`design`), the one task, entry points as `path:line`, verifiable acceptance criteria, named TDD seams (`grmlin:tdd` / `grmlin:diagnose`), fixtures, and — only on UI/rendering tasks when the profile defines a screenshot command — the visual screenshot check (saving 1–2 screenshots to `/tmp/grmlin-screenshots/<repo>-<nr>/`, **never** inside the worktree).
+- Ticket number, ticket type (`standard`/`spike`/`decision`/`design`), the one task, entry points as `path:line`, verifiable acceptance criteria, named TDD seams (`grmlin:tdd` / `grmlin:diagnose`), fixtures, and — only on UI/rendering tasks when the profile defines a screenshot command — the visual check with the screenshot command from profile `## Review` (saving 1–2 screenshots to `/tmp/grmlin-screenshots/<repo>-<nr>/`, **never** inside the worktree).
 
 Do not copy `AGENTS.md`, profile `## Implementer` or the rules of `grmlin:implement` — the subagent reads them itself.
 
@@ -117,14 +117,14 @@ Task commits are local checkpoints (the PR is squash-merged by default), not a s
    - **A task you cannot finish** (`blocked` or `partial`): do not commit it and do not move on. Say what is missing and ask the user.
    - If the code proves the plan wrong, correct the plan and say so; a corrected plan is not a deviation. A change to the scope, to an acceptance criterion or to a decision goes to the user first.
    - **A delegated task** (Section 4) goes to `grmlin:implementer` inside `worktree_path` instead; read its report and commit by the same rule. On `blocked` or `partial`, do not move on: finish the remainder yourself — or, when every task is delegated (`--delegate` or the profile), send it to a **new** `grmlin:implementer` — or escalate to the user if it needs a decision. One implementer at a time, and do not edit in the worktree yourself while it runs: diffs and build caches would collide.
-2. **Review — one, always.** After the last task is committed, run `grmlin:change-reviewer` (`model: opus`, effort `high` if the diff touches core paths, else `medium`) with diff scope `origin/<default-branch>...HEAD` against the **whole issue's** acceptance criteria. Pass **only** `worktree_path`, `main_repo_path`, ticket type, diff scope and the acceptance criteria — **never** your reasoning for the plan. The reviewer runs the verification chain itself. You implemented this, so you are the wrong one to judge it: no ticket skips this review, however small.
+2. **Review — one, always.** After the last task is committed, run `grmlin:change-reviewer` (`model: opus`, effort `high` if the diff touches core paths, else `medium`) with diff scope `origin/<default-branch>...HEAD` against the **whole issue's** acceptance criteria. Pass **only** `worktree_path`, `main_repo_path`, ticket type, diff scope and the acceptance criteria (for a design handoff also `boards_path`) — **never** your reasoning for the plan. The reviewer runs the verification chain itself. You implemented this, so you are the wrong one to judge it: no ticket skips this review, however small.
 3. **Act on the verdict:**
    - **`ship`:** Go to Section 6. Do **not** trigger another round for `SHOULD_FIX` items — collect them verbatim (with `path:line`) for the PR body and final report so the user can decide.
    - **`fix-first`:** Fix the reviewer's exact `MUST_FIX` list (with `path:line`) plus any sensible `SHOULD_FIX` items — yourself, or through a **new** `grmlin:implementer` when every task is delegated (`--delegate` or the profile) — commit the fix as its own commit, then run the review again.
    - **Circuit breaker:** If the **same `MUST_FIX` returns a second time**, or after **3 review rounds** without `ship`, **stop and escalate to the user** — that usually signals an ambiguous criterion or wrong slice, not an implementation slip.
    - **`reject`:** Do not patch; return to **Section 3 (Worktree and plan)**, and say in the new plan what happens to the task commits already made (keep, revert or drop — nothing is pushed yet).
 
-→ profile `## Review`→ profile `## Design`, `## Review`
+→ profile `## Review`
 
 ## 6. Push and PR (or spike findings)
 

@@ -2,7 +2,7 @@
 
 Every repo that uses `/grmlin:ticket` has one lean file `.claude/workflow.md`. The process lives in this plugin; project context, architecture rules, conventions and verification commands live once in **`AGENTS.md`** (with `CLAUDE.md` containing `@AGENTS.md`). Where the profile says something different from the plugin, the profile wins.
 
-**Do not copy rules from `AGENTS.md` into `.claude/workflow.md`.** Whoever implements (the main session by default, a delegated `implementer` otherwise) and `change-reviewer` read `AGENTS.md` directly. Keep `## Implementer` and `## Reviewer` limited to deltas: test framework, fixtures, system boundaries, verification commands (or a pointer to `AGENTS.md`), visual check command and review-specific gotchas.
+**Do not copy rules from `AGENTS.md` into `.claude/workflow.md`.** Whoever implements (the main session by default, a delegated `implementer` otherwise) and `change-reviewer` read `AGENTS.md` directly. Keep `## Implementer` and `## Reviewer` limited to deltas: test framework, fixtures, system boundaries, verification commands (or a pointer to `AGENTS.md`) and review-specific gotchas. The visual check command lives in `## Review`.
 
 Start the file with `<!-- profile_version: 2 -->` so `/grmlin:ticket` and `/grmlin:setup` can detect outdated profiles. Track `.claude/workflow.md` in git when possible so new worktrees include it automatically (if kept in `.git/info/exclude`, subagents fall back to reading it from `main_repo_path`).
 

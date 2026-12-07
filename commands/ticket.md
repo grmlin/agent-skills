@@ -157,11 +157,11 @@ A design ticket fails when everything is drawn in full detail on a model the use
   - Once the final review says `ship`: push the branch and open a PR against `<default-branch>`. The PR body ends with `Closes #<nr>` and includes: concise summary, relevant measurements/counts (with basis), what was verified, any unaddressed `SHOULD_FIX` notes (with `path:line`), the **manual/device check as a checkbox list** (ticked on the PR before merge — no follow-up bookkeeping PRs), and for visual/UI tickets a brief note of the verified views and local `/tmp/…` screenshot path (since `gh` cannot upload images directly).
   - Check CI status after opening the PR (`gh pr checks <pr> --watch` if workflows exist, or check current status if none/long-running) and include the result in the final report; if a CI check fails, report the failure explicitly instead of claiming success.
   - **Never merge on your own.** Squash-merge only when the user explicitly says so in that moment **and** CI checks are green.
-  - **Keep the ticket worktree until after merge** so the user can run device/manual checks or request follow-up fixes. When the user later asks to clean up after a squash-merge, remove the worktree (`git worktree remove <path>`) and delete the branch (`git branch -D <branch>`, since `git branch --merged` does not detect squash merges).
+  - **Keep the ticket worktree until after merge** so the user can run device/manual checks or request follow-up fixes. When the user later asks to clean up, leave the worktree and run `"${CLAUDE_PLUGIN_ROOT}/scripts/ticket" rm <nr>` from `main_repo_path`. It removes worktree and branch once the PR is merged and nothing is uncommitted; if it refuses, relay why and pass `--force` only when the user says so.
 - **`spike`:**
   - Commit the throwaway harness/results inside the spike worktree so there is a stable local SHA, and do **not** open a PR against `<default-branch>` (do not push unless asked).
   - Post a structured comment to issue `<nr>` (`gh issue comment <nr>`) with the findings, numbers (with counting basis), comparison notes and recommendation — do **not** put local filesystem paths or unpushed local SHAs into the GitHub comment (report those only in Section 7).
-  - Keep the spike worktree until the user confirms they have reviewed the results or asks to discard it (`git worktree remove <path>` + `git branch -D <branch>`).
+  - Keep the spike worktree until the user confirms they have reviewed the results or asks to discard it (`"${CLAUDE_PLUGIN_ROOT}/scripts/ticket" rm <nr> --spike --force` from `main_repo_path`; a spike has no PR, so the script needs `--force`).
 
 → profile `## Commit and PR`
 

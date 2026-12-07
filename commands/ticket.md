@@ -97,7 +97,6 @@ Then **stop and wait for approval** — unless `--go` was passed, or `--small` w
 Implement in this session by default: a subagent starts cold, reads the same files again and hands back a summary. Delegate a task to `grmlin:implementer` only when one of these holds, and say which in the plan:
 
 - **`--delegate` was passed**, or the profile says to delegate: then every task is delegated.
-- **Parallel work:** two tasks are genuinely independent and worth running at the same time (each in its own sub-worktree, Section 5).
 - **Bulk work you do not need in your context:** fully pinned-down work with a lot of output and no judgment (mass renames, generated fixtures, entering many texts, a set of design boards).
 - **Context is the limit:** the ticket is long enough that this session has already compacted or soon will; delegate the remaining tasks that stand on their own.
 
@@ -127,8 +126,7 @@ Task commits are local checkpoints (the PR is squash-merged by default), not a s
    - **Commit the task** inside `worktree_path` (one commit per logical task) when it is `STATUS: done`, its criteria are met and every command of the verification chain passed — unless it needs a per-task review first (item 2 below). `DEVIATIONS` do not block the commit: with tasks still to follow they trigger that per-task review, on the last or only task the final review covers them; either way they are named in the PR body and the report.
    - **A task you cannot finish** (`blocked` or `partial`): do not commit it and do not move on. Say what is missing and ask the user.
    - If the code proves the plan wrong, correct the plan and say so; a corrected plan is not a deviation. A change to the scope, to an acceptance criterion or to a decision goes to the user first.
-   - **A delegated task** (Section 4) goes to `grmlin:implementer` inside `worktree_path` instead; read its report and commit by the same rule. On `blocked` or `partial`, do not move on: finish the remainder yourself — or, when every task is delegated (`--delegate` or the profile), send it to a **new** `grmlin:implementer` — or escalate to the user if it needs a decision. **Never run two implementers concurrently in the same worktree**, and do not edit there yourself while one runs (diffs and build caches would collide).
-   - **Parallel delegated tasks:** give each its own temporary sub-worktree under `~/.worktrees/<repo>/sub-<nr>-<task>` branched from the current ticket `HEAD` → run one `implementer` in each → commit inside each sub-worktree → `git cherry-pick` the commits onto the ticket worktree → immediately remove the temporary sub-worktrees (`git worktree remove` + delete temp branches).
+   - **A delegated task** (Section 4) goes to `grmlin:implementer` inside `worktree_path` instead; read its report and commit by the same rule. On `blocked` or `partial`, do not move on: finish the remainder yourself — or, when every task is delegated (`--delegate` or the profile), send it to a **new** `grmlin:implementer` — or escalate to the user if it needs a decision. One implementer at a time, and do not edit in the worktree yourself while it runs: diffs and build caches would collide.
 2. **Per-task review — only when warranted.** Have a task reviewed **before** committing it (diff scope `uncommitted`, the task's acceptance criteria) only if further tasks follow it **and** at least one of these holds:
    - it touches a core path (contracts, formats, migrations, security; profile `## Models`);
    - later tasks build on it, so a flaw would carry through them;

@@ -1,13 +1,12 @@
 ---
 description: Plan a GitHub issue, implement it task by task in a worktree, have the result reviewed by a subagent, and open a PR
-argument-hint: <issue-number> [--go] [--small | --spike | --decision | --design] [--delegate] [--in-place]
+argument-hint: <issue-number> [--go] [--spike | --decision | --design] [--delegate] [--in-place]
 ---
 
 # /ticket
 
 Parse **$ARGUMENTS**: the numeric token is the GitHub issue number (`<nr>`). Optional flags:
 - `--go` — skip approval after the plan
-- `--small` — fast track for well-scoped 1–2 file changes with no architectural, contract, API or security impact (skips plan approval only when passed explicitly and no open questions or spec conflicts exist)
 - `--spike` — exploration/measurement on a throwaway branch `spike/<nr>-<short-name>`, no TDD dogma, no PR to the default branch; post structured findings to the issue
 - `--decision` — ADR, RFC or spec-only ticket; no TDD or code verification chain, focus on evidence and consistency
 - `--design` — design ticket drawn on the repo's design canvas: a rough sketch of the core model first, a hard stop for the user's pick, details only for the chosen model, then the handoff into the repo (see "Design tickets" in Section 5); no app code, no TDD
@@ -48,7 +47,7 @@ gh issue view <nr> --json number,title,body,labels,state,comments
 If the issue is closed, missing, or blocked by an open issue, stop and say so.
 
 1. Read `AGENTS.md` (fallback `CLAUDE.md`) and only the relevant sections listed in profile `## Read first`.
-2. Determine the ticket type (`standard` | `small` | `spike` | `decision` | `design`) from explicit flags or the issue's scope; an issue labelled `design`, or one whose result is drawings on the design canvas, is `design`. Note: only an **explicit `--small` flag** skips plan approval; if you classify a ticket as `small` from scope alone, still wait for plan approval (unless `--go` was passed).
+2. Determine the ticket type (`standard` | `spike` | `decision` | `design`) from explicit flags or the issue's scope; an issue labelled `design`, or one whose result is drawings on the design canvas, is `design`.
 3. **Ground truth before questions or plans:**
    - Grep and read the relevant code paths (`path:line`), fixtures, data or docs **before** forming recommendations or plans. If you are still in the main checkout and local `HEAD` differs from `origin/<default-branch>` (and `--in-place` was not passed), inspect files against `origin/<default-branch>` (`git show origin/<default-branch>:<path>`) and re-verify `path:line` inside the new worktree in Section 3.
    - If the issue names concrete objects, data or UI spots, inspect them directly. If concrete cases are needed to understand the problem and are missing, ask for concrete cases first before asking abstract design questions.
@@ -59,7 +58,7 @@ If the issue is closed, missing, or blocked by an open issue, stop and say so.
 ## 2. Clear open questions — default on when items exist
 
 Unless profile `## Open questions` explicitly sets `off`: if the issue's `## Open questions` section contains any non-empty unchecked item (`- [ ] <text>`; ignore empty template `- [ ]` lines), or if a genuine conflict with `AGENTS.md`, design docs, ADRs or contracts comes up:
-- Ask every open question **before planning** — also with `--go` or `--small` — with an evidence-backed recommendation per question.
+- Ask every open question **before planning** — also with `--go` — with an evidence-backed recommendation per question.
 - Record answers in the issue (`- [x] Question? — Answer`, `gh issue edit <nr> --body-file …`) and update `## Acceptance criteria` in the same edit if an answer changes them.
 - Questions that come up while planning are handled the same way. If a question stays open, stop.
 - **`design` tickets:** ask in text only what does not depend on seeing it (scope, constraints, binding decisions). A question about look, layout or structure is **not** answered in text — it becomes an alternative on the sketch (Section 5), and its answer is recorded in the issue after the user picked. An answer given before anything was drawn is the one most likely to be revised.
@@ -81,16 +80,15 @@ Unless profile `## Open questions` explicitly sets `off`: if the issue's `## Ope
 
 → profile `## Branch and worktree` (fallback: `## Branch`)
 
-Then tailor the plan to the ticket type (verifying entry points `path:line` inside `worktree_path`):
+Then tailor the plan to the ticket type (verifying entry points `path:line` inside `worktree_path`). Keep it as short as the ticket allows: a change to one or two files needs a few lines — entry points, the exact change, the verification command — not every item below.
 - **`standard`:** Entry points (`path:line`), verifiable acceptance criteria (the ticket's checklist is the lower bound, not the upper bound — rephrase vague items verifiably), decomposition into logical tasks (= one commit each), which tasks — if any — are delegated and why, with model + effort for those (default: none; see Section 4), named TDD seams (`grmlin:tdd`) or diagnosis loop (`grmlin:diagnose` for bugs/flakes/slowdowns), explicit manual/device check (or explicitly none), whether a targeted visual screenshot check applies (UI/rendering changes only), and any blockers or conflicts with existing decisions.
-- **`small`:** 3–5 lines: entry points (`path:line`), exact change, verification command.
 - **`spike`:** Measurement question, throwaway variants/harness, exact counting basis / screenshot protocol, explicitly no PR to `<default-branch>`.
 - **`decision`:** Decision question, options with evidence/measurements, target doc/ADR path.
 - **`design`:** The one core question the sketch must settle (usually the model: what is on screen and how it is arranged), the 2–3 alternatives to draw, the hardest real case from the issue to draw them on, which look/structure questions ride along as alternatives, the detail boards that follow **only after** the pick, the handoff path, and — if the issue's list of things to draw spans more than one theme — which themes this ticket covers and which become follow-up design issues.
 
 → profile `## Plan`
 
-Then **stop and wait for approval** — unless `--go` was passed, or `--small` was **explicitly** passed (with no open questions and no conflicts).
+Then **stop and wait for approval** — unless `--go` was passed.
 
 ## 4. Delegation — the exception
 
@@ -107,7 +105,7 @@ Model per delegated task: pass `model: sonnet` for fully pinned-down work with n
 **Each assignment stands on its own** (the subagent does not see this conversation). Always include:
 - `worktree_path` (absolute path where all file/git/test operations must happen)
 - `main_repo_path` (so the subagent can still read `.claude/workflow.md` if it is untracked/excluded in `.git/info/exclude`)
-- Ticket number, ticket type (`standard`/`small`/`spike`/`decision`/`design`), the one task, entry points as `path:line`, verifiable acceptance criteria, named TDD seams (`grmlin:tdd` / `grmlin:diagnose`), fixtures, and — only on UI/rendering tasks when the profile defines a screenshot command — the visual screenshot check (saving 1–2 screenshots to `/tmp/grmlin-screenshots/<repo>-<nr>/`, **never** inside the worktree).
+- Ticket number, ticket type (`standard`/`spike`/`decision`/`design`), the one task, entry points as `path:line`, verifiable acceptance criteria, named TDD seams (`grmlin:tdd` / `grmlin:diagnose`), fixtures, and — only on UI/rendering tasks when the profile defines a screenshot command — the visual screenshot check (saving 1–2 screenshots to `/tmp/grmlin-screenshots/<repo>-<nr>/`, **never** inside the worktree).
 - For a design task: `boards_path`, the boards to build or to write the handoff from, and the reference boards to take the style from.
 
 Do not copy `AGENTS.md`, profile `## Implementer` or the rules of `grmlin:implement` — the subagent reads them itself.
@@ -144,7 +142,7 @@ A design ticket fails when everything is drawn in full detail on a model the use
 
 ## 6. Push and PR (or spike findings)
 
-- **`standard`, `small`, `decision`, `design`** (for `design`: the PR holds the handoff and decision updates, its body links the canvas page and names the chosen alternative and any follow-up design issues):
+- **`standard`, `decision`, `design`** (for `design`: the PR holds the handoff and decision updates, its body links the canvas page and names the chosen alternative and any follow-up design issues):
   - Commit messages and PR titles default to **Conventional Commits** (`feat:`, `fix:`, `chore:`, `docs:`, `refactor:`, `test:`) unless profile `## Commit and PR` specifies otherwise.
   - Once the review says `ship`: push the branch and open a PR against `<default-branch>`. The PR body ends with `Closes #<nr>` and includes: concise summary, relevant measurements/counts (with basis), what was verified, any unaddressed `SHOULD_FIX` notes (with `path:line`), the **manual/device check as a checkbox list** (ticked on the PR before merge), and for visual/UI tickets a brief note of the verified views and local `/tmp/…` screenshot path (since `gh` cannot upload images directly).
   - Check CI status after opening the PR (`gh pr checks <pr> --watch` if workflows exist, or check current status if none/long-running) and include the result in the final report; if a CI check fails, report the failure explicitly instead of claiming success.

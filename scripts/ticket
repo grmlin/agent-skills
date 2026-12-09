@@ -26,9 +26,11 @@ its issues in one central repository.
 --spike works on spike/<nr>-<slug> instead. A number has one branch here at a time:
 while its spike branch exists, "ticket <nr>" refuses and says how to go on.
 
-AGENT defaults to $GRMLIN_AGENT, else claude. The first time claude starts in a
-worktree it gets "/grmlin:ticket <nr>", after that --continue. Any other AGENT is
-run as given, inside the worktree.
+AGENT defaults to $GRMLIN_AGENT, else claude. The first time claude, codex or
+agy starts in a worktree it gets the ticket skill for <nr> ("/grmlin:ticket <nr>",
+"$grmlin:ticket <nr>", "agy -i '/ticket <nr>'"), after that it resumes (claude
+--continue, codex resume --last, agy -c). Any other AGENT, or one given with
+arguments, is run as given, inside the worktree.
 
 rm refuses unless the branch's pull request is merged and the worktree is clean.
 On a terminal it then asks whether to remove anyway; elsewhere it exits with 2,
@@ -158,6 +160,7 @@ cmd_start() {
     note "$branch is checked out in the main checkout, working there"
   fi
 
+  copy_ignored .agents/workflow.md
   copy_ignored .claude/workflow.md
 
   if [ "$print_only" = yes ]; then
@@ -168,18 +171,31 @@ cmd_start() {
   note "#$nr → $path ($branch)"
   cd "$path"
   [ $# -gt 0 ] || set -- "${GRMLIN_AGENT:-claude}"
-  if [ "$1" = claude ] && [ $# -eq 1 ]; then
-    # "claude --continue" fails where claude has no session yet, as in a worktree
-    # that --print or another agent created. So remember where this started one.
-    started=$(git rev-parse --absolute-git-dir)/grmlin-claude
-    if [ "$(cat "$started" 2>/dev/null)" = "$branch" ]; then
-      exec claude --continue
-    fi
-    printf '%s\n' "$branch" >"$started"
-    case $branch in spike/*) exec claude "/grmlin:ticket $nr --spike" ;; esac
-    exec claude "/grmlin:ticket $nr"
+  [ $# -eq 1 ] || exec "$@"
+  # Each harness names the ticket skill its own way and resumes its own way.
+  case $1 in
+    claude) skill=/grmlin:ticket ;;
+    codex) skill='$grmlin:ticket' ;;
+    agy) skill=/ticket ;;
+    *) exec "$@" ;;
+  esac
+  task="$skill $nr"
+  case $branch in spike/*) task="$task --spike" ;; esac
+  # Resuming fails where the agent has no session yet, as in a worktree that
+  # --print or another agent created. So remember where this one started one.
+  started=$(git rev-parse --absolute-git-dir)/grmlin-$1
+  if [ "$(cat "$started" 2>/dev/null)" = "$branch" ]; then
+    case $1 in
+      claude) exec claude --continue ;;
+      codex) exec codex resume --last ;;
+      agy) exec agy -c ;;
+    esac
   fi
-  exec "$@"
+  printf '%s\n' "$branch" >"$started"
+  case $1 in
+    agy) exec agy -i "$task" ;;
+    *) exec "$1" "$task" ;;
+  esac
 }
 
 cmd_ls() {

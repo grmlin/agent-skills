@@ -38,11 +38,14 @@ case "$1 $2" in
   *) exit 1 ;;
 esac
 EOF
-cat >"$tmp/fakebin/claude" <<'EOF'
+for agent in claude codex agy; do
+  cat >"$tmp/fakebin/$agent" <<'EOF'
 #!/bin/sh
 printf '%s|%s\n' "$(pwd -P)" "$*" >"$CLAUDE_LOG"
 EOF
-chmod +x "$tmp/fakebin/gh" "$tmp/fakebin/claude"
+  chmod +x "$tmp/fakebin/$agent"
+done
+chmod +x "$tmp/fakebin/gh"
 PATH=$tmp/fakebin:$PATH
 export PATH
 export GRMLIN_WORKTREES="$tmp/wt" CLAUDE_LOG="$tmp/claude.log" GH_LOG="$tmp/gh.log"
@@ -163,6 +166,11 @@ p=$(cd "$app" && FAKE_ISSUE="OPEN Tracked profile" GRMLIN_BASE=tracked-profile "
 touch "$app/.claude/workflow.md"
 (cd "$app" && "$ticket" 73 --print >/dev/null)
 is "a tracked profile in the worktree is never overwritten" "$(cat "$p/.claude/workflow.md")" "tracked"
+mkdir -p "$app/.agents" && echo agents-profile >"$app/.agents/workflow.md"
+echo ".agents/workflow.md" >>"$app/.git/info/exclude"
+p=$(cd "$app" && FAKE_ISSUE="OPEN New profile path" "$ticket" 74 --print)
+is "ignored profile at .agents/workflow.md is copied" "$(cat "$p/.agents/workflow.md" 2>/dev/null)" "agents-profile"
+is "and leaves the worktree clean" "$(git -C "$p" status --porcelain)" ""
 
 # --- starting an agent ----------------------------------------------------------------------
 (cd "$app" && FAKE_ISSUE="OPEN Start claude" "$ticket" 80 2>/dev/null)
@@ -181,6 +189,25 @@ is "any other agent runs as given, inside the worktree" "$out" "$wt/ticket-80-st
 zero one"
 out=$(cd "$app" && GRMLIN_AGENT="pwd" "$ticket" 80 2>/dev/null)
 is "GRMLIN_AGENT sets the default agent" "$out" "$wt/ticket-80-start-claude"
+
+(cd "$app" && FAKE_ISSUE="OPEN Codex too" "$ticket" 83 codex 2>/dev/null)
+is "codex starts the ticket skill" "$(cat "$CLAUDE_LOG")" "$wt/ticket-83-codex-too|\$grmlin:ticket 83"
+(cd "$app" && "$ticket" 83 codex 2>/dev/null)
+is "and resumes its last session there" "$(cat "$CLAUDE_LOG")" "$wt/ticket-83-codex-too|resume --last"
+(cd "$app" && "$ticket" 83 agy 2>/dev/null)
+is "agy starts the ticket skill interactively, by its own marker" "$(cat "$CLAUDE_LOG")" "$wt/ticket-83-codex-too|-i /ticket 83"
+(cd "$app" && "$ticket" 83 agy 2>/dev/null)
+is "and continues" "$(cat "$CLAUDE_LOG")" "$wt/ticket-83-codex-too|-c"
+(cd "$app" && "$ticket" 83 2>/dev/null)
+is "claude still starts the ticket where only others ran" "$(cat "$CLAUDE_LOG")" "$wt/ticket-83-codex-too|/grmlin:ticket 83"
+(cd "$app" && FAKE_ISSUE="OPEN Spike two" "$ticket" 84 --spike codex 2>/dev/null)
+is "codex gets --spike" "$(cat "$CLAUDE_LOG")" "$wt/spike-84-spike-two|\$grmlin:ticket 84 --spike"
+(cd "$app" && "$ticket" 84 --spike agy 2>/dev/null)
+is "agy gets --spike" "$(cat "$CLAUDE_LOG")" "$wt/spike-84-spike-two|-i /ticket 84 --spike"
+(cd "$app" && "$ticket" 84 --spike codex --full-auto 2>/dev/null)
+is "an agent with arguments runs as given" "$(cat "$CLAUDE_LOG")" "$wt/spike-84-spike-two|--full-auto"
+(cd "$app" && GRMLIN_AGENT=agy "$ticket" 84 --spike 2>/dev/null)
+is "GRMLIN_AGENT=agy resumes like agy" "$(cat "$CLAUDE_LOG")" "$wt/spike-84-spike-two|-c"
 
 # --- asking on the terminal -------------------------------------------------------------------
 out=$(cd "$app" && printf '80\n\n' | "$ticket" --ask 2>&1)

@@ -1,7 +1,7 @@
 ---
 name: setup
 description: Audit, set up or migrate a repository to the current grmlin workflow standard (v2)
-argument-hint: [--audit-only] [--in-place]
+argument-hint: "[--audit-only] [--in-place]"
 disable-model-invocation: true
 ---
 

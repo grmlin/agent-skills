@@ -1,7 +1,7 @@
 ---
 name: review-pr
 description: Read-only code review of an existing GitHub PR in a fresh context (for colleagues' PRs or manual PRs)
-argument-hint: <pr-number>
+argument-hint: "<pr-number>"
 disable-model-invocation: true
 ---
 

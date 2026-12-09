@@ -1,7 +1,7 @@
 ---
 name: issue
 description: Draft and create a well-structured GitHub issue grounded in code or data evidence
-argument-hint: [short idea or problem description]
+argument-hint: "[short idea or problem description]"
 disable-model-invocation: true
 ---
 

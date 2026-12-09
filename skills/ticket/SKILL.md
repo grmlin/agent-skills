@@ -1,7 +1,7 @@
 ---
 name: ticket
 description: Plan a GitHub issue, implement it task by task in a worktree, have the result reviewed in a fresh context, and open a PR
-argument-hint: <issue-number> [--go] [--spike | --decision | --design] [--delegate] [--in-place]
+argument-hint: "<issue-number> [--go] [--spike | --decision | --design] [--delegate] [--in-place]"
 disable-model-invocation: true
 ---
 

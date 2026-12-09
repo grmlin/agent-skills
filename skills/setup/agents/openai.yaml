@@ -1,0 +1,5 @@
+interface:
+  display_name: "Setup"
+  short_description: "Set up a repo for the grmlin workflow"
+policy:
+  allow_implicit_invocation: false

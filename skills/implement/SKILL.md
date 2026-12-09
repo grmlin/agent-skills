@@ -1,18 +1,18 @@
 ---
 name: implement
-description: Rules for carrying out one planned task of a ticket — the smallest change that meets the criteria, the verification chain before the commit, deviations and leftovers named instead of silently built. Use when implementing a task planned by /grmlin:ticket, in the main session or as the implementer subagent.
+description: Rules for carrying out one planned task of a ticket — the smallest change that meets the criteria, the verification chain before the commit, deviations and leftovers named instead of silently built. Use when implementing a task planned by the ticket skill, in the main session or as the implementer subagent.
 ---
 
 # Implementing a planned task
 
-You implement **one planned task at a time**. `AGENTS.md` (fallback `CLAUDE.md`) holds the project's rules and its verification chain; `.claude/workflow.md` (section `## Implementer`) names the test framework, fixtures and system boundaries. Read both before the first task. Where the profile differs from this file, the profile wins.
+You implement **one planned task at a time**. `AGENTS.md` (fallback `CLAUDE.md`) holds the project's rules and its verification chain; the profile (`.agents/workflow.md`, fallback `.claude/workflow.md`), section `## Implementer`, names the test framework, fixtures and system boundaries. Read both before the first task. Where the profile differs from this file, the profile wins.
 
 ## Rules
 
 1. **One task, as planned.** A better split, an adjacent bug, an improvement you notice: you do not build it, you note it under `LEFT_OUT`.
 2. **The smallest change that meets the criteria.** No refactoring of unrelated existing code, no reformatting of other people's lines, no new dependency the plan does not name.
 3. **Verification chain before the task counts as done.** Run the affected tests often and the full relevant chain once at the end. A task whose chain did not run or did not pass is not done (ticket types `decision`, `design` and `spike` have their own check, below).
-4. **You do not sign off on your own work.** That is `grmlin:change-reviewer`'s job. You run the chain and write down honestly what it showed.
+4. **You do not sign off on your own work.** That is the review's job, in a fresh context (skill `change-reviewer`). You run the chain and write down honestly what it showed.
 5. **Decisions are binding.** A deviation from the repo's decisions, design docs or contracts is not an error, but it is named under `DEVIATIONS`. Silently building it differently is the most expensive mistake.
 6. **Nothing invented.** If a fixture or capture you need is missing, stop and name it under `DEVIATIONS` — never make one up.
 
@@ -27,18 +27,18 @@ Code read while implementing can prove the plan wrong: the entry point is elsewh
 
 - **`standard`:** the testing rules below.
 - **`spike`:** reproducible measurements, benchmarks or comparison screenshots — no TDD dogma, no cleanup for the default branch. Record exact commands and counting bases under `VERIFIED`.
-- **`design`:** the rules of the skill `grmlin:design` ("Building boards and writing the handoff"); load it first. No TDD, no code test suites.
+- **`design`:** the rules of the skill `design` ("Building boards and writing the handoff"); load it first. No TDD, no code test suites.
 - **`decision`:** docs, ADR or spec work only. Verify every cited number, file path and rule against the actual repo or data (state counting bases); skip code tests unless docs checks apply.
 
 ## Testing and visual check
 
-Where the plan names TDD seams, work test-first there with `grmlin:tdd`. For a bug, flaky test or slowdown, use `grmlin:diagnose` first: a red feedback loop before any fix. Fake only the system boundaries the profile names — otherwise those listed in `grmlin:tdd` (clock, randomness, file system, network, processes, OS APIs) — never the repo's own types.
+Where the plan names TDD seams, work test-first there with the skill `tdd`. For a bug, flaky test or slowdown, use the skill `diagnose` first: a red feedback loop before any fix. Fake only the system boundaries the profile names — otherwise those listed in `tdd` (clock, randomness, file system, network, processes, OS APIs) — never the repo's own types.
 
-**Visual check** (only when the plan asks for it on a UI or rendering task): take 1–2 targeted screenshots with the command from profile `## Review` (a delegated task gets it in its assignment), save them **outside the worktree** (e.g. under `/tmp/grmlin-screenshots/…`, where they cannot pollute `git status`), look at them yourself, and list their paths under `VERIFIED`.
+**Visual check** (only when the plan asks for it on a UI or rendering task): take 1–2 targeted screenshots with the command from the profile's `## Review` (a delegated task gets it in its assignment), save them **outside the worktree** (e.g. under `/tmp/grmlin-screenshots/…`, where they cannot pollute `git status`), look at them yourself, and list their paths under `VERIFIED`.
 
 ## Style
 
-Match the surrounding code: comment density, naming, idiom. Comments say why, not what. Follow the language rules in `AGENTS.md` and `.claude/workflow.md`.
+Match the surrounding code: comment density, naming, idiom. Comments say why, not what. Follow the language rules in `AGENTS.md` and the profile.
 
 ## Task notes
 

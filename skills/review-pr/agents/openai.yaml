@@ -1,0 +1,5 @@
+interface:
+  display_name: "Review PR"
+  short_description: "Review a pull request in a fresh context"
+policy:
+  allow_implicit_invocation: false

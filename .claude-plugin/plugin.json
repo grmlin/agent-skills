@@ -8,6 +8,10 @@
   "repository": "https://github.com/grmlin/agent-skills",
   "license": "MIT",
   "skills": [
+    "./skills/ticket",
+    "./skills/issue",
+    "./skills/setup",
+    "./skills/review-pr",
     "./skills/implement",
     "./skills/design",
     "./skills/tdd",

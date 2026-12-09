@@ -1,10 +1,10 @@
-# The workflow profile `.claude/workflow.md`
+# The workflow profile `.agents/workflow.md`
 
-Every repo that uses `/grmlin:ticket` has one lean file `.claude/workflow.md`. The process lives in this plugin; project context, architecture rules, conventions and verification commands live once in **`AGENTS.md`** (with `CLAUDE.md` containing `@AGENTS.md`). Where the profile says something different from the plugin, the profile wins.
+Every repo that uses the `ticket` skill has one lean file `.agents/workflow.md`, read the same way by Claude Code, Codex and Antigravity. Older setups keep it at `.claude/workflow.md`: the skills still read it there, and the `setup` skill moves it. The process lives in this plugin; project context, architecture rules, conventions and verification commands live once in **`AGENTS.md`** (with `CLAUDE.md` containing `@AGENTS.md`). Where the profile says something different from the plugin, the profile wins.
 
-**Do not copy rules from `AGENTS.md` into `.claude/workflow.md`.** Whoever implements (the main session by default, a delegated `implementer` otherwise) and `change-reviewer` read `AGENTS.md` directly. Keep `## Implementer` and `## Reviewer` limited to deltas: test framework, fixtures, system boundaries, verification commands (or a pointer to `AGENTS.md`) and review-specific gotchas. The visual check command lives in `## Review`.
+**Do not copy rules from `AGENTS.md` into the profile.** Whoever implements (the main session by default, a delegated implementer otherwise) and the reviewer read `AGENTS.md` directly. Keep `## Implementer` and `## Reviewer` limited to deltas: test framework, fixtures, system boundaries, verification commands (or a pointer to `AGENTS.md`) and review-specific gotchas. The visual check command lives in `## Review`.
 
-Start the file with `<!-- profile_version: 2 -->` so `/grmlin:ticket` and `/grmlin:setup` can detect outdated profiles. Track `.claude/workflow.md` in git when possible so new worktrees include it automatically (if kept in `.git/info/exclude`, subagents fall back to reading it from `main_repo_path`).
+Start the file with `<!-- profile_version: 2 -->` so the `ticket` and `setup` skills can detect outdated profiles. Track `.agents/workflow.md` in git when possible so new worktrees include it automatically (if kept in `.git/info/exclude`, subagents fall back to reading it from `main_repo_path`).
 
 Use these headings in this order. Leave a section out when the plugin default is right; say `none` or `off` where a default must be switched off.
 
@@ -16,7 +16,7 @@ Use these headings in this order. Leave a section out when the plugin default is
 Absolute path (or `.`), GitHub repo (`owner/name`) if `gh` needs `-R`, language rules (e.g. English code/GitHub, German docs — omit if all English). A central issue repository is not set here but with `git config grmlin.issues <owner/name>`, because the `ticket` script and the Rex actions read it too. A project whose status names `/ticket` cannot tell apart goes here as well (e.g. "in progress = `Doing`").
 
 ## Read first
-What `/ticket` reads in step 1 besides the issue and `AGENTS.md`: active `tasks/lessons.md`, modular `docs/design/` sections (only the touched ones), touched ADRs or active contracts in `docs/formats/`.
+What the `ticket` skill reads in step 1 besides the issue and `AGENTS.md`: active `tasks/lessons.md`, modular `docs/design/` sections (only the touched ones), touched ADRs or active contracts in `docs/formats/`.
 
 ## Open questions
 Plugin default: `on` whenever the issue's `## Open questions` contains any non-empty unchecked item (`- [ ] <text>`). Set `off` to disable, or add repo-specific rules here.

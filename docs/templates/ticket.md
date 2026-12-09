@@ -1,6 +1,6 @@
 ---
 name: Ticket
-about: Structured issue for /grmlin:ticket (feature, bug, spike or decision)
+about: Structured issue for the grmlin ticket skill (feature, bug, spike or decision)
 title: ""
 labels: ""
 assignees: ""

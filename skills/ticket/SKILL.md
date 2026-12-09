@@ -95,7 +95,7 @@ Implement in this session by default: a subagent starts cold, reads the same fil
 - **Bulk work you do not need in your context:** fully pinned-down work with a lot of output and no judgment (mass renames, generated fixtures, entering many texts, a set of design boards).
 - **Context is the limit:** the ticket is long enough that this session has already compacted or soon will; delegate the remaining tasks that stand on their own.
 
-**Models.** In Claude Code, pass `model: sonnet` for fully pinned-down work with no judgment in it; otherwise leave the implementer's own model and pass effort `high` on core paths (contracts, formats, migrations, security), else `medium`. In Codex and Antigravity, keep the session's model and set only the effort where the harness takes one. Where the profile's `## Models` lists what goes to which model, follow it. A task that seems too big for one assignment is sliced narrower, not given more effort.
+**Models.** In Claude Code, pass `model: sonnet` for fully pinned-down work with no judgment in it; otherwise pass no model (the implementer then runs on the session's model) and pass effort `high` on core paths (contracts, formats, migrations, security), else `medium`. In Codex and Antigravity, keep the session's model and set only the effort where the harness takes one. Where the profile's `## Models` lists what goes to which model, follow it. A task that seems too big for one assignment is sliced narrower, not given more effort.
 
 → profile `## Models` (its core paths also decide the review's effort in Section 5, delegated or not)
 

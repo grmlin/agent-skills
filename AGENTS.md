@@ -18,7 +18,7 @@ The `grmlin` plugin for Claude Code, Codex and Antigravity: a GitHub-issue-drive
 - Bump `version` in `.claude-plugin/plugin.json` and `.antigravity-plugin/plugin.json` with every change that ships.
 - Keep the plugin `description` the same in both manifests and `.claude-plugin/marketplace.json`.
 - Skill and agent texts work in all three harnesses: no `$ARGUMENTS`, `${CLAUDE_PLUGIN_ROOT}` or Claude-only tools without a fallback; plugin files are named relative to the skill.
-- Keep the README table and sections in step with the commands, agents, skills and the script.
+- Keep the README table and sections in step with the skills, agents and the script.
 - `scripts/ticket` stays POSIX `sh`: it runs in any terminal and from Rex with the bare system `PATH`.
 
 ## Verification

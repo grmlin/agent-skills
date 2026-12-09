@@ -11,6 +11,7 @@
     "./skills/implement",
     "./skills/design",
     "./skills/tdd",
-    "./skills/diagnose"
+    "./skills/diagnose",
+    "./skills/change-reviewer"
   ]
 }

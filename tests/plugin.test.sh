@@ -1,0 +1,80 @@
+#!/bin/sh
+# Static checks of the plugin as Claude Code, Codex and Antigravity (agy) load
+# it from this one tree. With agy installed it also runs agy's own validator.
+#
+#   sh tests/plugin.test.sh
+
+set -u
+
+root=$(cd "$(dirname "$0")/.." && pwd -P)
+cd "$root" || exit 1
+
+fails=0
+ok() { printf 'ok    %s\n' "$1"; }
+fail() {
+  printf 'FAIL  %s\n      %s\n' "$1" "$2"
+  fails=$((fails + 1))
+}
+is() { if [ "$2" = "$3" ]; then ok "$1"; else fail "$1" "expected: $3 | got: $2"; fi; }
+
+# Skills the user starts; every other skill may be picked by the model itself.
+user_invoked="issue review-pr setup ticket"
+
+version_of() { sed -n 's/^ *"version": *"\([^"]*\)".*/\1/p' "$1" 2>/dev/null; }
+frontmatter() { awk 'NR == 1 && $0 != "---" { exit } NR > 1 && $0 == "---" { exit } NR > 1' "$1"; }
+field() { frontmatter "$1" | sed -n "s/^$2: *//p"; }
+
+# --- manifests ---------------------------------------------------------------
+claude_version=$(version_of .claude-plugin/plugin.json)
+is "Claude and Antigravity manifests have the same version" "$(version_of .antigravity-plugin/plugin.json)" "$claude_version"
+
+listed=$(sed -n 's|^ *"\./skills/\([^"]*\)",*$|\1|p' .claude-plugin/plugin.json | sort | tr '\n' ' ')
+present=$(for d in skills/*/; do basename "$d"; done | sort | tr '\n' ' ')
+is "the Claude manifest lists every skill folder" "$listed" "$present"
+
+is "commands/ is gone (Codex and agy load no commands)" "$([ -e commands ] && echo there || echo gone)" "gone"
+
+# --- skills ------------------------------------------------------------------
+for d in skills/*/; do
+  s=$(basename "$d")
+  f=$d/SKILL.md
+  is "$s: frontmatter name is the folder name" "$(field "$f" name)" "$s"
+  case " $user_invoked " in
+    *" $s "*)
+      is "$s: only the user invokes it (Claude Code, agy)" "$(field "$f" disable-model-invocation)" "true"
+      is "$s: only the user invokes it (Codex)" \
+        "$(sed -n 's/^ *allow_implicit_invocation: *//p' "$d/agents/openai.yaml" 2>/dev/null)" "false"
+      ;;
+    *) is "$s: the model may invoke it" "$(field "$f" disable-model-invocation)" "" ;;
+  esac
+done
+
+# Claude-only constructs that the other harnesses leave as they are.
+hits=$(grep -rn -e '\$ARGUMENTS' -e 'CLAUDE_PLUGIN_ROOT' -e 'Skill tool' skills agents)
+is "no \$ARGUMENTS, CLAUDE_PLUGIN_ROOT or Skill tool in skills and agents" "$hits" ""
+
+# --- agents ------------------------------------------------------------------
+for f in agents/*.md; do
+  a=$(basename "$f" .md)
+  is "$a: no Claude-only tools or model in the frontmatter" "$(frontmatter "$f" | grep -c -e '^tools:' -e '^model:')" "0"
+  is "$a: hidden from agy's agent list" "$(field "$f" hidden)" "true"
+  is "$a: loads a skill of the same name" "$(frontmatter "$f" | sed -n 's/^ *- grmlin://p')" "$([ "$a" = implementer ] && echo implement || echo "$a")"
+done
+
+# --- agy's own validator -------------------------------------------------------
+if command -v agy >/dev/null 2>&1; then
+  out=$(agy plugin validate . --strict 2>&1)
+  # The repo's own AGENTS.md sits at the plugin root on purpose: agy warns that
+  # it never loads it as a plugin rule, which is exactly what it should not be.
+  findings=$(printf '%s\n' "$out" | grep -e '✗' -e '⚠' | grep -v '⚠ AGENTS.md: never loaded')
+  is "agy validate: no errors or warnings but the AGENTS.md one" "$findings" ""
+  is "agy validate: every skill and both agents load" \
+    "$(printf '%s\n' "$out" | sed -n 's/^ *\(skills [0-9]* · agents [0-9]*\).*/\1/p')" \
+    "skills $(ls -d skills/*/ | wc -l | tr -d ' ') · agents 2"
+else
+  ok "agy validate: skipped, agy not installed"
+fi
+
+echo
+if [ "$fails" -eq 0 ]; then echo "all passed"; else echo "$fails failed"; fi
+[ "$fails" -eq 0 ]

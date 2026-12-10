@@ -1,15 +1,17 @@
 ---
+name: issue
 description: Draft and create a well-structured GitHub issue grounded in code or data evidence
-argument-hint: [short idea or problem description]
+argument-hint: "[short idea or problem description]"
+disable-model-invocation: true
 ---
 
-# /issue
+# issue
 
-Turn **$ARGUMENTS** (or the topic from the current conversation) into a clean, verifiable GitHub issue, grounded in the actual repo.
+Turn what the user gave this skill (or the topic of the current conversation) into a clean, verifiable GitHub issue, grounded in the actual repo.
 
 ## 1. Read context and gather evidence
 
-1. Read `.claude/workflow.md` (if present) and `AGENTS.md` (fallback `CLAUDE.md`) for repo conventions, language rules and GitHub repo (`owner/name`). If the team keeps its issues in one central repository (`echo "${GRMLIN_ISSUES:-$(git config --get grmlin.issues)}"` prints `owner/name`), every `gh issue` command below takes `-R <that repo>`, and the draft names in `## Context / Evidence` which repositories the change touches.
+1. Read the profile (`.agents/workflow.md`, fallback `.claude/workflow.md`, if present) and `AGENTS.md` (fallback `CLAUDE.md`) for repo conventions, language rules and GitHub repo (`owner/name`). If the team keeps its issues in one central repository (`echo "${GRMLIN_ISSUES:-$(git config --get grmlin.issues)}"` prints `owner/name`), every `gh issue` command below takes `-R <that repo>`, and the draft names in `## Context / Evidence` which repositories the change touches.
 2. Check existing open issues briefly (`gh issue list --limit 30 --json number,title,milestone,labels`) to avoid duplicates and see active milestones or parent tracking issues.
 3. **Inspect before drafting:** Grep/read the affected code, data or docs so `## Context / Evidence` cites real `path:line`, object IDs, commands or counts (with counting basis).
 4. If the problem depends on concrete examples (e.g. a specific UI spot, bug repro, or map object) that are not yet known, **ask the user for concrete cases first** before drafting.

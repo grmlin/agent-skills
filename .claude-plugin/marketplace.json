@@ -8,7 +8,7 @@
     {
       "name": "grmlin",
       "source": "./",
-      "description": "Issue-to-PR workflow (/ticket, /issue, /setup, /review-pr) that plans and implements in one session and has every ticket reviewed by the change-reviewer subagent, plus implement, design, tdd and diagnose skills.",
+      "description": "Issue-to-PR workflow for Claude Code, Codex and Antigravity: ticket, issue, setup and review-pr skills that plan and implement in one session and have every ticket reviewed in a fresh context, plus implement, design, tdd, diagnose and change-reviewer skills.",
       "category": "engineering"
     }
   ]

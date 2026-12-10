@@ -1,30 +1,37 @@
 # agent-skills
 
-Personal Claude Code plugin `grmlin`: a GitHub-issue-driven workflow with an independent review subagent, setup/migration tooling, and engineering skills. Works across solo projects and team repos.
+Personal plugin `grmlin` for **Claude Code, Codex and Antigravity (`agy`)**: a GitHub-issue-driven workflow with a review in a fresh context, setup/migration tooling, and engineering skills. One repository serves all three; works across solo projects and team repos.
 
-| Part | Name in Claude Code | Use |
+Every part is a skill. Claude Code and Codex prefix plugin skills (`grmlin:ticket`), Antigravity does not (`ticket`). The first four are started by you only, never picked by the model on its own:
+
+| Skill | Start it with | Use |
 | --- | --- | --- |
-| `commands/ticket.md` | `/grmlin:ticket <nr> [--go] [--spike \| --decision \| --design] [--delegate] [--in-place]` | The workflow: works in an isolated worktree by default (`~/.worktrees/<repo>/…` from `origin/<default-branch>`, or reuses an active Orca/Herdr worktree), checks evidence, clears open questions, plans, implements and commits task by task in the same session, has the whole ticket reviewed once at the end by a subagent, opens a PR (or posts spike findings). Design tickets (`--design`) run in stages instead, by the skill `grmlin:design`. With `--delegate`, every task goes to an `implementer` subagent instead. |
-| `commands/issue.md` | `/grmlin:issue [idea]` | Inspects code/data briefly, drafts a structured GitHub issue (`Goal`, `Context / Evidence`, `Acceptance criteria`, `Open questions`, `Depends on`), and creates it via `gh`. |
-| `commands/setup.md` | `/grmlin:setup [--audit-only] [--in-place]` | Audits a repo against the current plugin version (`AGENTS.md`, `CLAUDE.md`, `.claude/workflow.md`, issue template, hygiene, squash-merged worktrees) and opens a setup/migration PR. |
-| `commands/review-pr.md` | `/grmlin:review-pr <pr>` | Optional read-only PR review via `change-reviewer` (reads exact PR files via the fetched commit SHA and reports CI checks). For colleagues' PRs or manual PRs — not needed for PRs already built by `/grmlin:ticket`. |
-| `agents/implementer.md` | `grmlin:implementer` | Optional: implements one delegated task inside the assigned worktree, by the rules of `grmlin:implement`. Never commits. Used with `--delegate`, for bulk work or very long tickets. |
-| `agents/change-reviewer.md` | `grmlin:change-reviewer` | Reviews a diff against acceptance criteria with fresh eyes, without knowing the reasoning behind the plan. |
-| `scripts/ticket` | `ticket <nr> [agent]` in any terminal | One worktree per issue, without a Claude session: creates or reuses `~/.worktrees/<repo>/ticket-<nr>-<slug>` and starts Claude, Codex or any other agent in it. `/grmlin:ticket` calls the same script. See [The `ticket` script](#the-ticket-script). |
-| `rex/tickets.lua` | Rex actions `Ticket: …` | Optional: start tickets and manage their worktrees from the Rex command palette. |
-| `skills/implement` | `grmlin:implement` | The rules for carrying out a planned task: smallest change, verification chain before the commit, deviations and leftovers named. Loaded by `/grmlin:ticket` and by `implementer`. |
-| `skills/design` | `grmlin:design` | The staged flow of a design ticket: a rough sketch of the core model, the user's pick, details for the chosen model, then the handoff. Loaded only for design tickets. |
-| `skills/tdd` | `grmlin:tdd` | Test-first discipline: red → green → tidy new code in vertical slices at named seams. |
-| `skills/diagnose` | `grmlin:diagnose` | Bug, flake, visual and performance diagnosis: red feedback loop first, then hypotheses, then a test-first fix. |
+| `ticket` | Claude Code `/grmlin:ticket <nr>` · Codex `$grmlin:ticket <nr>` · agy `/ticket <nr>`, flags `[--go] [--spike \| --decision \| --design] [--delegate] [--in-place]` | The workflow: works in an isolated worktree by default (`~/.worktrees/<repo>/…` from `origin/<default-branch>`, or reuses an active Orca/Herdr worktree), checks evidence, clears open questions, plans, implements and commits task by task in the same session, has the whole ticket reviewed once at the end in a fresh context, opens a PR (or posts spike findings). Design tickets (`--design`) run in stages instead, by the skill `design`. With `--delegate`, every task goes to an implementer subagent instead. |
+| `issue` | `/grmlin:issue [idea]` · `$grmlin:issue` · `/issue` | Inspects code/data briefly, drafts a structured GitHub issue (`Goal`, `Context / Evidence`, `Acceptance criteria`, `Open questions`, `Depends on`), and creates it via `gh`. |
+| `setup` | `/grmlin:setup [--audit-only] [--in-place]` · `$grmlin:setup` · `/setup` | Audits a repo against the current plugin version (`AGENTS.md`, `CLAUDE.md`, the profile, issue template, hygiene, squash-merged worktrees) and opens a setup/migration PR. |
+| `review-pr` | `/grmlin:review-pr <pr>` · `$grmlin:review-pr <pr>` · `/review-pr <pr>` | Optional read-only PR review in a fresh context (reads exact PR files via the fetched commit SHA and reports CI checks). For colleagues' PRs or manual PRs — not needed for PRs built by `ticket`. |
+| `change-reviewer` | loaded by the review | The review rules: a diff against acceptance criteria, without knowing the reasoning behind the plan. |
+| `implement` | loaded by `ticket` | The rules for carrying out a planned task: smallest change, verification chain before the commit, deviations and leftovers named. |
+| `design` | loaded for design tickets | The staged flow of a design ticket: a rough sketch of the core model, the user's pick, details for the chosen model, then the handoff. |
+| `tdd` | when it fits | Test-first discipline: red → green → tidy new code in vertical slices at named seams. |
+| `diagnose` | when it fits | Bug, flake, visual and performance diagnosis: red feedback loop first, then hypotheses, then a test-first fix. |
 
-## Per-repo setup (`AGENTS.md` + `.claude/workflow.md`)
+Other parts:
+
+| Part | Use |
+| --- | --- |
+| `agents/change-reviewer.md`, `agents/implementer.md` | Claude Code subagents that load the skill of the same name. Codex runs the review in a `spawn_agent` without the conversation (`fork_turns: "none"`), Antigravity in its built-in `self` subagent; there these files stay hidden. |
+| `scripts/ticket` | `ticket <nr> [agent]` in any terminal: one worktree per issue, without an agent session; starts Claude, Codex, agy or any other agent in it. The `ticket` skill calls the same script. See [The `ticket` script](#the-ticket-script). |
+| `rex/tickets.lua` | Optional Rex actions `Ticket: …`: start tickets and manage their worktrees from the Rex command palette. |
+
+## Per-repo setup (`AGENTS.md` + `.agents/workflow.md`)
 
 - **`AGENTS.md`** is the single source of truth for project context, architecture rules, conventions and verification commands (works with Claude Code, Codex, Antigravity and other tools).
 - **`CLAUDE.md`** contains a single line: `@AGENTS.md` (zero drift, Windows-safe).
-- **`.claude/workflow.md`** holds only the process profile for `/grmlin:ticket` (`<!-- profile_version: 2 -->`): models per area, `Read first` map, worktree bootstrap/overrides, test/fixture deltas, PR/commit overrides and optional visual check command. It does **not** repeat rules from `AGENTS.md`. Format: [`docs/workflow-profile.md`](docs/workflow-profile.md).
+- **`.agents/workflow.md`** holds only the process profile for the `ticket` skill (`<!-- profile_version: 2 -->`); older setups have it at `.claude/workflow.md`, which still works and which `setup` moves: models per area, `Read first` map, worktree bootstrap/overrides, test/fixture deltas, PR/commit overrides and optional visual check command. It does **not** repeat rules from `AGENTS.md`. Format: [`docs/workflow-profile.md`](docs/workflow-profile.md).
 - **GitHub is the single source of truth for issues and status** (milestones, parent issues with tasklists, PR bodies for results and manual/device checks). No bookkeeping PRs to mirror issues in `tasks/todo.md`.
 
-A repo must not keep its own `.claude/commands/ticket.md`, `.claude/agents/implementer.md`, `.claude/agents/change-reviewer.md` or stale `.codex/agents/` copies — they drift. Run `/grmlin:setup` to onboard a new repo or migrate an existing one to v2.
+A repo must not keep its own `.claude/commands/ticket.md`, `.claude/agents/implementer.md`, `.claude/agents/change-reviewer.md` or stale `.codex/agents/` copies — they drift. Run the `setup` skill to onboard a new repo or migrate an existing one to v2.
 
 ## Issues in a central repository
 
@@ -48,37 +55,67 @@ with `~/.gitconfig-work`:
     issues = <org>/<issues-repo>
 ```
 
-`ticket`, the Rex actions and the `/grmlin:*` commands then read the issue there and keep code, branch, worktree and pull request in the repository you start from; `GRMLIN_ISSUES` overrides it for one call. The pull request refers to the issue as `<org>/<issues-repo>#<nr>`. A ticket that needs changes in several repositories is run once in each: the plan says which part belongs where, and every pull request uses `Refs` instead of `Closes`, so the issue stays open; you close it once every part is merged.
+`ticket`, the Rex actions and the skills then read the issue there and keep code, branch, worktree and pull request in the repository you start from; `GRMLIN_ISSUES` overrides it for one call. The pull request refers to the issue as `<org>/<issues-repo>#<nr>`. A ticket that needs changes in several repositories is run once in each: the plan says which part belongs where, and every pull request uses `Refs` instead of `Closes`, so the issue stays open; you close it once every part is merged.
 
-If the issue is on a GitHub project, `/grmlin:ticket` moves it to the status that means "in progress" when it starts and to "in review" once the pull request is open, if the project has such options. It reads the project's options each time, since they change, and asks when it cannot tell which one is meant. It needs the `project` scope: `gh auth refresh -s project`.
+If the issue is on a GitHub project, the `ticket` skill moves it to the status that means "in progress" when it starts and to "in review" once the pull request is open, if the project has such options. It reads the project's options each time, since they change, and asks when it cannot tell which one is meant. It needs the `project` scope: `gh auth refresh -s project`.
 
 ## Why it is split this way
 
 - **Planning and implementing are one session** — whoever read the code and wrote the plan carries it out and can correct it on the way. A subagent would start cold, read the same files again and hand back a summary. Delegation stays possible where it pays: `--delegate`, bulk work, very long tickets.
-- **Implementing and reviewing are separate** — the reviewer does not know the reasoning behind the plan and so does not fall for it. No ticket skips this review.
+- **Implementing and reviewing are separate** — the reviewer runs in a fresh context, does not know the reasoning behind the plan and so does not fall for it. No ticket skips this review.
 - **Reviewing and shipping are separate** — task commits are local checkpoints; nothing is pushed or opened as a PR before the reviewer says `ship`.
 
-## Install
+## Install and update
+
+**Claude Code**
 
 ```sh
 claude plugin marketplace add grmlin/agent-skills
 claude plugin install grmlin@grmlin --scope user
+# update
+claude plugin marketplace update grmlin
+claude plugin update grmlin@grmlin
 ```
+
+**Codex**
+
+```sh
+codex plugin marketplace add grmlin/agent-skills
+codex plugin add grmlin@grmlin
+# update: refresh the marketplace, then add the plugin again to install the new version
+codex plugin marketplace upgrade grmlin
+codex plugin add grmlin@grmlin
+```
+
+**Antigravity** installs from a folder, so from a clone of this repository:
+
+```sh
+git clone https://github.com/grmlin/agent-skills.git
+agy plugin install ./agent-skills
+# update: install again, which replaces the old copy
+git -C agent-skills pull && agy plugin install ./agent-skills
+```
+
+`agy plugin list --json` shows the installed skills. Antigravity keeps a ticket's worktree out of the workspace when you start in the main checkout: start the ticket inside its worktree with `ticket <nr> agy`, or run `/add-dir <worktree>` when the skill asks.
+
+Restart running sessions after an update, then run the `setup` skill in repos that show a profile notice.
 
 ## The `ticket` script
 
-`scripts/ticket` does the worktree part of the workflow in plain `git`, `gh` and `sh`, so it works in every terminal and with every coding agent. Branch names and paths are the ones `/grmlin:ticket` uses: either can start a ticket and the other resume it.
+`scripts/ticket` does the worktree part of the workflow in plain `git`, `gh` and `sh`, so it works in every terminal and with every coding agent. Branch names and paths are the ones the `ticket` skill uses: either can start a ticket and the other resume it.
 
 ```sh
 ticket 42            # worktree for issue #42, then claude with "/grmlin:ticket 42" (from the second time on: claude --continue)
-ticket 42 codex      # same worktree, another agent — anything after the number is run inside the worktree
+ticket 42 codex      # same, with codex '$grmlin:ticket 42' (then: codex resume --last)
+ticket 42 agy        # same, with agy -i '/ticket 42' (then: agy -c)
+ticket 42 sh         # any other agent, or one with arguments, is run as given inside the worktree
 ticket 42 --print    # only create or reuse the worktree and print its path
 ticket ls            # this repo's ticket worktrees: clean or dirty, pull request state
 ticket rm 42         # remove worktree and local branch — once the pull request is merged and nothing is uncommitted; otherwise it asks first
 ticket 42 --spike    # a spike: branch spike/42-<slug>; resume and remove it with --spike too
 ```
 
-A new branch is cut from `origin/<default-branch>`; a branch the ticket already has, local or only on `origin`, is continued. The main checkout is never touched. A number has one local branch at a time: while its spike branch exists, `ticket 42` refuses and says how to go on, and so does a number with several branches. A `.claude/workflow.md` that the repo keeps out of git is copied into the worktree. `GRMLIN_AGENT` sets the default agent, `GRMLIN_WORKTREES` the worktree root, `GRMLIN_BASE` the base branch.
+A new branch is cut from `origin/<default-branch>`; a branch the ticket already has, local or only on `origin`, is continued. The main checkout is never touched. A number has one local branch at a time: while its spike branch exists, `ticket 42` refuses and says how to go on, and so does a number with several branches. A profile (`.agents/workflow.md` or `.claude/workflow.md`) that the repo keeps out of git is copied into the worktree. Each of claude, codex and agy remembers on its own whether it already has a session in the worktree, so each one starts the ticket the first time and resumes after that. `GRMLIN_AGENT` sets the default agent, `GRMLIN_WORKTREES` the worktree root, `GRMLIN_BASE` the base branch.
 
 Install it from a clone of this repo (the plugin itself needs no install step, it calls its own copy):
 
@@ -102,18 +139,11 @@ rex config reload
 
 They also run from a script, where Rex shows no prompts, so say everything: `rex do ticket_start nr=42 agent=codex`, `rex do ticket_worktree nr=42 do=remove`.
 
-Tests: `sh tests/ticket.test.sh`.
+Tests: `sh tests/ticket.test.sh` and `sh tests/plugin.test.sh`.
 
-## Update after a change
+## Release a change
 
-Bump `version` in `.claude-plugin/plugin.json`, push, then:
-
-```sh
-claude plugin marketplace update grmlin
-claude plugin update grmlin@grmlin
-```
-
-Restart running sessions to pick it up, then run `/grmlin:setup` in repos that show a profile version notice.
+Bump `version` in `.claude-plugin/plugin.json` and `.antigravity-plugin/plugin.json` (`tests/plugin.test.sh` checks they match), push, then update in each harness as above.
 
 ## Credits
 

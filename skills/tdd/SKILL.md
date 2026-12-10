@@ -5,7 +5,7 @@ description: Test-first discipline — red → green → tidy new code in vertic
 
 # Test-first
 
-`AGENTS.md` (fallback `CLAUDE.md`) and `.claude/workflow.md` (section `## Implementer`) name the test framework, fixtures and system boundaries. Where they are more specific, they win.
+`AGENTS.md` (fallback `CLAUDE.md`) and the profile (`.agents/workflow.md`, fallback `.claude/workflow.md`), section `## Implementer`, name the test framework, fixtures and system boundaries. Where they are more specific, they win.
 
 ## The loop
 

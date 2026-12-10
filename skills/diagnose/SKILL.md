@@ -5,7 +5,7 @@ description: Diagnosis loop for bugs, flaky tests, visual defects and performanc
 
 # Diagnose
 
-`AGENTS.md` (fallback `CLAUDE.md`) and `.claude/workflow.md` (section `## Implementer`) name the concrete feedback loops available in this repo. Where they are more specific, they win. Skip a phase only with a stated reason.
+`AGENTS.md` (fallback `CLAUDE.md`) and the profile (`.agents/workflow.md`, fallback `.claude/workflow.md`), section `## Implementer`, name the concrete feedback loops available in this repo. Where they are more specific, they win. Skip a phase only with a stated reason.
 
 ## 1. Build a feedback loop — this is the skill
 

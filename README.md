@@ -6,7 +6,7 @@ Every part is a skill. Claude Code and Codex prefix plugin skills (`grmlin:ticke
 
 | Skill | Start it with | Use |
 | --- | --- | --- |
-| `ticket` | Claude Code `/grmlin:ticket <nr>` · Codex `$grmlin:ticket <nr>` · agy `/ticket <nr>`, flags `[--go] [--spike \| --decision \| --design] [--delegate] [--in-place]` | The workflow: works in an isolated worktree by default (`~/.worktrees/<repo>/…` from `origin/<default-branch>`, or reuses an active Orca/Herdr worktree), checks evidence, clears open questions, plans, implements and commits task by task in the same session, has the whole ticket reviewed once at the end in a fresh context, opens a PR (or posts spike findings). Design tickets (`--design`) run in stages instead, by the skill `design`. With `--delegate`, every task goes to an implementer subagent instead. |
+| `ticket` | Claude Code `/grmlin:ticket <nr>` · Codex `$grmlin:ticket <nr>` · agy `/ticket <nr>`, flags `[--go] [--spike \| --decision \| --design] [--delegate] [--in-place]`, any further text a note for this run | The workflow: works in an isolated worktree by default (`~/.worktrees/<repo>/…` from `origin/<default-branch>`, or reuses an active Orca/Herdr worktree), checks evidence, clears open questions, plans, implements and commits task by task in the same session, has the whole ticket reviewed once at the end in a fresh context, opens a PR (or posts spike findings). Design tickets (`--design`) run in stages instead, by the skill `design`. With `--delegate`, every task goes to an implementer subagent instead. |
 | `issue` | `/grmlin:issue [idea]` · `$grmlin:issue` · `/issue` | Inspects code/data briefly, drafts a structured GitHub issue (`Goal`, `Context / Evidence`, `Acceptance criteria`, `Open questions`, `Depends on`), and creates it via `gh`. |
 | `setup` | `/grmlin:setup [--audit-only] [--in-place]` · `$grmlin:setup` · `/setup` | Audits a repo against the current plugin version (`AGENTS.md`, `CLAUDE.md`, the profile, issue template, hygiene, squash-merged worktrees) and opens a setup/migration PR. |
 | `review-pr` | `/grmlin:review-pr <pr>` · `$grmlin:review-pr <pr>` · `/review-pr <pr>` | Optional read-only PR review in a fresh context (reads exact PR files via the fetched commit SHA and reports CI checks). For colleagues' PRs or manual PRs — not needed for PRs built by `ticket`. |
@@ -113,6 +113,7 @@ ticket 42 --print    # only create or reuse the worktree and print its path
 ticket ls            # this repo's ticket worktrees: clean or dirty, pull request state
 ticket rm 42         # remove worktree and local branch — once the pull request is merged and nothing is uncommitted; otherwise it asks first
 ticket 42 --spike    # a spike: branch spike/42-<slug>; resume and remove it with --spike too
+ticket 42 --prompt '--go mind the migration'   # extra text for the skill ("/grmlin:ticket 42 --go mind the migration"); on resume, the next message
 ```
 
 A new branch is cut from `origin/<default-branch>`; a branch the ticket already has, local or only on `origin`, is continued. The main checkout is never touched. A number has one local branch at a time: while its spike branch exists, `ticket 42` refuses and says how to go on, and so does a number with several branches. A profile (`.agents/workflow.md` or `.claude/workflow.md`) that the repo keeps out of git is copied into the worktree. Each of claude, codex and agy remembers on its own whether it already has a session in the worktree, so each one starts the ticket the first time and resumes after that. `GRMLIN_AGENT` sets the default agent, `GRMLIN_WORKTREES` the worktree root, `GRMLIN_BASE` the base branch.
@@ -125,9 +126,9 @@ ln -s "$PWD/scripts/ticket" ~/.local/bin/ticket
 
 **Rex** — three actions for the command palette. They work in the repository of the focused terminal, ask and answer in the palette, and open no window except the one an agent runs in:
 
-- *Ticket: Start…* asks for the issue number and the agent. A refusal (closed issue, wrong number) is shown in the palette.
+- *Ticket: Start…* asks for the issue number, the agent and an optional prompt: text that follows the number when the ticket skill starts (skill flags like `--go` included), or the next message when the agent resumes. A refusal (closed issue, wrong number) is shown in the palette.
 - *Ticket: Start Spike…* does the same on a `spike/<nr>-…` branch.
-- *Ticket: Worktree…* — inside a ticket's worktree it offers what can be done with this one: start another agent here, or remove it (asking first unless the pull request is merged and nothing is uncommitted; the ticket's agent windows close with it). Elsewhere it lists the repository's ticket worktrees to pick from. No number to type, so none to get wrong.
+- *Ticket: Worktree…* — inside a ticket's worktree it offers what can be done with this one: start another agent here (with an optional prompt, as above), or remove it (asking first unless the pull request is merged and nothing is uncommitted; the ticket's agent windows close with it). Elsewhere it lists the repository's ticket worktrees to pick from. No number to type, so none to get wrong.
 
 They need `ticket` on the `PATH` of your login shell: the actions ask the shell for it, because the Rex app itself starts with the bare system one.
 
@@ -137,7 +138,7 @@ echo 'pcall(require, "tickets")' >> ~/.config/rex/init.lua   # pcall: a missing 
 rex config reload
 ```
 
-They also run from a script, where Rex shows no prompts, so say everything: `rex do ticket_start nr=42 agent=codex`, `rex do ticket_worktree nr=42 do=remove`.
+They also run from a script, where Rex shows no prompts, so say everything: `rex do ticket_start nr=42 agent=codex prompt="--go"`, `rex do ticket_worktree nr=42 do=remove`.
 
 Tests: `sh tests/ticket.test.sh` and `sh tests/plugin.test.sh`.
 

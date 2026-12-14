@@ -1,7 +1,7 @@
 ---
 name: ticket
 description: Plan a GitHub issue, implement it task by task in a worktree, have the result reviewed in a fresh context, and open a PR
-argument-hint: "<issue-number> [--go] [--spike | --decision | --design] [--delegate] [--in-place]"
+argument-hint: "<issue-number> [--go] [--spike | --decision | --design] [--delegate] [--in-place] [notes…]"
 disable-model-invocation: true
 ---
 
@@ -14,6 +14,8 @@ The user gave this skill an issue number (`<nr>`) and maybe these flags:
 - `--design` — design ticket drawn on the repo's design canvas, in stages with the user's look as the gate (skill `design`); no app code, no TDD
 - `--delegate` — hand every task to an implementer subagent instead of implementing it in this session (Section 4)
 - `--in-place` — work in the current checkout instead of a dedicated git worktree (only when explicitly requested)
+
+Any other text that came with the number is the user's note for this run (a focus, a constraint, a hint): weigh it like a message from the user. It does not lift the approval stop in Section 3 (only `--go` does) or the review in Section 5.
 
 **Rule one: You plan and implement in this session, and you never sign off on your own work.** You have read the code and you hold the plan, so you carry it out and correct it when the code proves it wrong. The check is not yours: every ticket ends with a review in a fresh context that gets the diff and the criteria but never your reasoning.
 

@@ -6,7 +6,8 @@
 -- to init.lua, then run `rex config reload`. The actions appear in the command
 -- palette; bind keys with rex.bind("…", "ticket_start") if you like.
 --
---   Ticket: Start…         number and agent, from anywhere in the repository
+--   Ticket: Start…         number, agent and an optional prompt, from anywhere in
+--                          the repository
 --   Ticket: Start Spike…   the same on a spike/<nr>-… branch
 --   Ticket: Worktree…      inside a ticket's worktree: what can be done with this
 --                          one. Elsewhere: pick one of the repository's first.
@@ -114,6 +115,22 @@ local function pick_agent(args, title)
   return prompt(rex.ui.pick, { title = title, items = AGENTS })
 end
 
+-- An optional prompt for the agent: after the number when the ticket skill
+-- starts, the next message when the agent resumes. Blank means none.
+local function with_prompt(argv, text)
+  text = text and tostring(text):match("^%s*(.-)%s*$")
+  if text and text ~= "" then
+    argv[#argv + 1] = "--prompt"
+    argv[#argv + 1] = text
+  end
+  return argv
+end
+
+local function ask_prompt(args, title)
+  if args.prompt ~= nil then return args.prompt end
+  return prompt(rex.ui.input, { title = title, placeholder = "optional — e.g. --go, or what to keep in mind" })
+end
+
 -- The label of a ticket's agent windows: start gives it, remove closes by it.
 local function label_of(t, repo)
   return "#" .. t.nr .. " " .. repo
@@ -140,10 +157,14 @@ end
 -- window starts in the worktree: Rex knows a terminal by the directory its shell
 -- started in, and "Ticket: Worktree…" finds the ticket by that.
 local function open_agent(args, dir, repo, t, agent)
+  local text, why = ask_prompt(args, label_of(t, repo) .. " · " .. agent .. ": prompt")
+  if why == "stop" then return end
   local r, said = ticket(dir, with_kind({ t.nr, "--print" }, t.kind))
   if not r.ok then return tell(said, true) end
   local path = r.stdout:gsub("%s+$", "")
-  local spec = agent_window(label_of(t, repo), path, with_kind({ t.nr, agent }, t.kind))
+  local argv = with_prompt(with_kind({ t.nr }, t.kind), text)
+  argv[#argv + 1] = agent
+  local spec = agent_window(label_of(t, repo), path, argv)
   if args.dry then return spec end
   return rex.session.new_window(spec)
 end
@@ -158,7 +179,8 @@ local function start(ctx, args, kind)
     if why == "stop" then return end
     if why == "no prompts" then
       -- Run through `rex do` without a number: ask in the new window instead.
-      local spec = agent_window(what:lower() .. " " .. repo, dir, with_kind({ "--ask" }, kind))
+      local argv = with_prompt(with_kind({ "--ask" }, kind), args.prompt)
+      local spec = agent_window(what:lower() .. " " .. repo, dir, argv)
       if args.dry then return spec end
       return rex.session.new_window(spec)
     end
@@ -276,7 +298,7 @@ rex.action{
   name = "ticket_start",
   title = "Ticket: Start…",
   description = "Create or reuse the worktree of a GitHub issue and start an agent in it, in a new window.",
-  args = { nr = "any?", agent = "string?", dir = "string?", dry = "boolean?" },
+  args = { nr = "any?", agent = "string?", prompt = "string?", dir = "string?", dry = "boolean?" },
   run = function(ctx, args) return start(ctx, args, "ticket") end,
 }
 
@@ -284,7 +306,7 @@ rex.action{
   name = "ticket_spike",
   title = "Ticket: Start Spike…",
   description = "The same for a spike: a spike/<nr>-… branch and worktree.",
-  args = { nr = "any?", agent = "string?", dir = "string?", dry = "boolean?" },
+  args = { nr = "any?", agent = "string?", prompt = "string?", dir = "string?", dry = "boolean?" },
   run = function(ctx, args) return start(ctx, args, "spike") end,
 }
 
@@ -292,6 +314,6 @@ rex.action{
   name = "ticket_worktree",
   title = "Ticket: Worktree…",
   description = "In a ticket's worktree: start another agent or remove it. Elsewhere: pick one of the repository's ticket worktrees first.",
-  args = { nr = "any?", spike = "boolean?", ["do"] = "string?", agent = "string?", force = "boolean?", dir = "string?", dry = "boolean?" },
+  args = { nr = "any?", spike = "boolean?", ["do"] = "string?", agent = "string?", prompt = "string?", force = "boolean?", dir = "string?", dry = "boolean?" },
   run = manage,
 }

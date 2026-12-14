@@ -209,6 +209,31 @@ is "an agent with arguments runs as given" "$(cat "$CLAUDE_LOG")" "$wt/spike-84-
 (cd "$app" && GRMLIN_AGENT=agy "$ticket" 84 --spike 2>/dev/null)
 is "GRMLIN_AGENT=agy resumes like agy" "$(cat "$CLAUDE_LOG")" "$wt/spike-84-spike-two|-c"
 
+# --- an extra prompt --------------------------------------------------------------------------
+(cd "$app" && FAKE_ISSUE="OPEN Prompted" "$ticket" 85 --prompt "--go  keep it  small" 2>/dev/null)
+is "--prompt follows the number when the skill starts, as typed" "$(cat "$CLAUDE_LOG")" "$wt/ticket-85-prompted|/grmlin:ticket 85 --go  keep it  small"
+(cd "$app" && "$ticket" 85 --prompt "--now the tests" 2>/dev/null)
+is "--prompt is the next message when claude continues, after --" "$(cat "$CLAUDE_LOG")" "$wt/ticket-85-prompted|--continue -- --now the tests"
+(cd "$app" && "$ticket" 85 --prompt "look at it" codex 2>/dev/null)
+is "--prompt follows the codex skill" "$(cat "$CLAUDE_LOG")" "$wt/ticket-85-prompted|\$grmlin:ticket 85 look at it"
+(cd "$app" && "$ticket" 85 --prompt "-and again" codex 2>/dev/null)
+is "--prompt goes to codex resume, after --" "$(cat "$CLAUDE_LOG")" "$wt/ticket-85-prompted|resume --last -- -and again"
+(cd "$app" && FAKE_ISSUE="OPEN Spike prompted" "$ticket" 88 --spike --prompt "--go" 2>/dev/null)
+is "--prompt follows --spike when a spike starts" "$(cat "$CLAUDE_LOG")" "$wt/spike-88-spike-prompted|/grmlin:ticket 88 --spike --go"
+(cd "$app" && "$ticket" 84 --spike --prompt "measure twice" agy 2>/dev/null)
+is "--prompt goes to agy -c as an interactive prompt" "$(cat "$CLAUDE_LOG")" "$wt/spike-84-spike-two|-c -i measure twice"
+(cd "$app" && FAKE_ISSUE="OPEN Agy prompted" "$ticket" 86 --prompt "x y" agy 2>/dev/null)
+is "--prompt follows the agy skill" "$(cat "$CLAUDE_LOG")" "$wt/ticket-86-agy-prompted|-i /ticket 86 x y"
+out=$(cd "$app" && FAKE_ISSUE="OPEN Never made" "$ticket" 87 --prompt "x" sh -c true 2>&1)
+has "--prompt with an agent run as given is refused" "$out" "--prompt goes only with claude, codex or agy"
+is "and no worktree was made" "$([ -e "$wt/ticket-87-never-made" ] && echo there || echo absent)" "absent"
+out=$(cd "$app" && GRMLIN_AGENT="pwd" "$ticket" 85 --prompt "x" 2>&1)
+has "--prompt with another default agent is refused too" "$out" "--prompt goes only with claude, codex or agy"
+out=$(cd "$app" && "$ticket" 85 --print --prompt "x" 2>&1)
+has "--prompt with --print is refused" "$out" "--prompt starts an agent"
+out=$(cd "$app" && "$ticket" 85 --prompt 2>&1)
+has "--prompt without a text is refused" "$out" "--prompt needs a text"
+
 # --- asking on the terminal -------------------------------------------------------------------
 out=$(cd "$app" && printf '80\n\n' | "$ticket" --ask 2>&1)
 has "--ask names the repo" "$out" "app: ticket number: "

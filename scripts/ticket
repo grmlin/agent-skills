@@ -9,7 +9,8 @@ set -eu
 usage() {
   cat <<'EOF'
 Usage:
-  ticket <nr> [--spike] [AGENT [ARGS...]]   create or reuse the worktree, start AGENT in it
+  ticket <nr> [--spike] [--prompt TEXT] [AGENT [ARGS...]]
+                                            create or reuse the worktree, start AGENT in it
   ticket <nr> [--spike] --print             create or reuse the worktree, print its path
   ticket ls [--tsv]                         list this repo's ticket worktrees
   ticket rm <nr> [--spike] [--force]        remove a ticket's worktree and local branch
@@ -31,6 +32,10 @@ agy starts in a worktree it gets the ticket skill for <nr> ("/grmlin:ticket <nr>
 "$grmlin:ticket <nr>", "agy -i '/ticket <nr>'"), after that it resumes (claude
 --continue, codex resume --last, agy -c). Any other AGENT, or one given with
 arguments, is run as given, inside the worktree.
+
+--prompt TEXT goes to claude, codex or agy with the ticket: after the number when
+the ticket skill starts ("/grmlin:ticket <nr> TEXT", so skill flags like --go fit
+in it too), as the first message when the agent resumes.
 
 rm refuses unless the branch's pull request is merged and the worktree is clean.
 On a terminal it then asks whether to remove anyway; elsewhere it exits with 2,
@@ -119,8 +124,17 @@ copy_ignored() {
 }
 
 cmd_start() {
-  nr=$1 kind=$2 print_only=$3
-  shift 3
+  nr=$1 kind=$2 print_only=$3 extra=$4
+  shift 4
+  [ $# -gt 0 ] || set -- "${GRMLIN_AGENT:-claude}"
+  # Said before the worktree is made, so a wrong call leaves nothing behind.
+  if [ -n "$extra" ]; then
+    [ "$print_only" = no ] || die "--prompt starts an agent, --print does not"
+    case "$#:$1" in
+      1:claude | 1:codex | 1:agy) ;;
+      *) die "--prompt goes only with claude, codex or agy, given without arguments" ;;
+    esac
+  fi
 
   base=$(default_branch) || exit 1
   git -C "$root" fetch --quiet origin 2>/dev/null || note "could not fetch origin, using what is here"
@@ -170,7 +184,6 @@ cmd_start() {
 
   note "#$nr → $path ($branch)"
   cd "$path"
-  [ $# -gt 0 ] || set -- "${GRMLIN_AGENT:-claude}"
   [ $# -eq 1 ] || exec "$@"
   # Each harness names the ticket skill its own way and resumes its own way.
   case $1 in
@@ -181,14 +194,17 @@ cmd_start() {
   esac
   task="$skill $nr"
   case $branch in spike/*) task="$task --spike" ;; esac
+  task="$task${extra:+ $extra}"
   # Resuming fails where the agent has no session yet, as in a worktree that
   # --print or another agent created. So remember where this one started one.
   started=$(git rev-parse --absolute-git-dir)/grmlin-$1
   if [ "$(cat "$started" 2>/dev/null)" = "$branch" ]; then
+    # The prompt, if any, is the resumed session's next message. After --, so
+    # one that starts with a dash is not read as an option.
     case $1 in
-      claude) exec claude --continue ;;
-      codex) exec codex resume --last ;;
-      agy) exec agy -c ;;
+      claude) exec claude --continue ${extra:+-- "$extra"} ;;
+      codex) exec codex resume --last ${extra:+-- "$extra"} ;;
+      agy) exec agy -c ${extra:+-i "$extra"} ;;
     esac
   fi
   printf '%s\n' "$branch" >"$started"
@@ -330,12 +346,17 @@ case "${1:-}" in
     cmd_rm "$nr" "$kind" "$force"
     ;;
   *)
-    nr='' kind=ticket print_only=no asking=no
+    nr='' kind=ticket print_only=no asking=no extra=''
     while [ $# -gt 0 ]; do
       case $1 in
         --spike) kind=spike ;;
         --ask) asking=yes ;;
         --print | -n) print_only=yes ;;
+        --prompt)
+          [ $# -ge 2 ] || die "--prompt needs a text"
+          extra=$2
+          shift
+          ;;
         \#[0-9]* | [0-9]*)
           [ -z "$nr" ] || break
           nr=${1#\#}
@@ -360,6 +381,6 @@ case "${1:-}" in
       "" | *[!0-9]*) die "which ticket? (ticket <nr>, see ticket --help)" ;;
     esac
     find_root
-    cmd_start "$nr" "$kind" "$print_only" "$@"
+    cmd_start "$nr" "$kind" "$print_only" "$extra" "$@"
     ;;
 esac

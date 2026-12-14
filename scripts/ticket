@@ -199,10 +199,11 @@ cmd_start() {
   # --print or another agent created. So remember where this one started one.
   started=$(git rev-parse --absolute-git-dir)/grmlin-$1
   if [ "$(cat "$started" 2>/dev/null)" = "$branch" ]; then
-    # The prompt, if any, is the resumed session's next message.
+    # The prompt, if any, is the resumed session's next message. After --, so
+    # one that starts with a dash is not read as an option.
     case $1 in
-      claude) exec claude --continue ${extra:+"$extra"} ;;
-      codex) exec codex resume --last ${extra:+"$extra"} ;;
+      claude) exec claude --continue ${extra:+-- "$extra"} ;;
+      codex) exec codex resume --last ${extra:+-- "$extra"} ;;
       agy) exec agy -c ${extra:+-i "$extra"} ;;
     esac
   fi

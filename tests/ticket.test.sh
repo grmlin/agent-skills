@@ -212,12 +212,14 @@ is "GRMLIN_AGENT=agy resumes like agy" "$(cat "$CLAUDE_LOG")" "$wt/spike-84-spik
 # --- an extra prompt --------------------------------------------------------------------------
 (cd "$app" && FAKE_ISSUE="OPEN Prompted" "$ticket" 85 --prompt "--go  keep it  small" 2>/dev/null)
 is "--prompt follows the number when the skill starts, as typed" "$(cat "$CLAUDE_LOG")" "$wt/ticket-85-prompted|/grmlin:ticket 85 --go  keep it  small"
-(cd "$app" && "$ticket" 85 --prompt "now the tests" 2>/dev/null)
-is "--prompt is the next message when claude continues" "$(cat "$CLAUDE_LOG")" "$wt/ticket-85-prompted|--continue now the tests"
+(cd "$app" && "$ticket" 85 --prompt "--now the tests" 2>/dev/null)
+is "--prompt is the next message when claude continues, after --" "$(cat "$CLAUDE_LOG")" "$wt/ticket-85-prompted|--continue -- --now the tests"
 (cd "$app" && "$ticket" 85 --prompt "look at it" codex 2>/dev/null)
 is "--prompt follows the codex skill" "$(cat "$CLAUDE_LOG")" "$wt/ticket-85-prompted|\$grmlin:ticket 85 look at it"
-(cd "$app" && "$ticket" 85 --prompt "and again" codex 2>/dev/null)
-is "--prompt goes to codex resume" "$(cat "$CLAUDE_LOG")" "$wt/ticket-85-prompted|resume --last and again"
+(cd "$app" && "$ticket" 85 --prompt "-and again" codex 2>/dev/null)
+is "--prompt goes to codex resume, after --" "$(cat "$CLAUDE_LOG")" "$wt/ticket-85-prompted|resume --last -- -and again"
+(cd "$app" && FAKE_ISSUE="OPEN Spike prompted" "$ticket" 88 --spike --prompt "--go" 2>/dev/null)
+is "--prompt follows --spike when a spike starts" "$(cat "$CLAUDE_LOG")" "$wt/spike-88-spike-prompted|/grmlin:ticket 88 --spike --go"
 (cd "$app" && "$ticket" 84 --spike --prompt "measure twice" agy 2>/dev/null)
 is "--prompt goes to agy -c as an interactive prompt" "$(cat "$CLAUDE_LOG")" "$wt/spike-84-spike-two|-c -i measure twice"
 (cd "$app" && FAKE_ISSUE="OPEN Agy prompted" "$ticket" 86 --prompt "x y" agy 2>/dev/null)

@@ -113,7 +113,7 @@ ticket 42 --print    # only create or reuse the worktree and print its path
 ticket ls            # this repo's ticket worktrees: clean or dirty, pull request state
 ticket rm 42         # remove worktree and local branch — once the pull request is merged and nothing is uncommitted; otherwise it asks first
 ticket 42 --spike    # a spike: branch spike/42-<slug>; resume and remove it with --spike too
-ticket 42 --prompt '--go mind the migration'   # extra text for the skill ("/grmlin:ticket 42 --go mind the migration"); on resume, the next message
+ticket 42 --prompt '--go mind the migration'   # extra text for the skill ("/grmlin:ticket 42 --go mind the migration"); on resume only a message, flags included
 ```
 
 A new branch is cut from `origin/<default-branch>`; a branch the ticket already has, local or only on `origin`, is continued. The main checkout is never touched. A number has one local branch at a time: while its spike branch exists, `ticket 42` refuses and says how to go on, and so does a number with several branches. A profile (`.agents/workflow.md` or `.claude/workflow.md`) that the repo keeps out of git is copied into the worktree. Each of claude, codex and agy remembers on its own whether it already has a session in the worktree, so each one starts the ticket the first time and resumes after that. `GRMLIN_AGENT` sets the default agent, `GRMLIN_WORKTREES` the worktree root, `GRMLIN_BASE` the base branch.
@@ -126,7 +126,7 @@ ln -s "$PWD/scripts/ticket" ~/.local/bin/ticket
 
 **Rex** — three actions for the command palette. They work in the repository of the focused terminal, ask and answer in the palette, and open no window except the one an agent runs in:
 
-- *Ticket: Start…* asks for the issue number, the agent and an optional prompt: text that follows the number when the ticket skill starts (skill flags like `--go` included), or the next message when the agent resumes. A refusal (closed issue, wrong number) is shown in the palette.
+- *Ticket: Start…* asks for the issue number, the agent and an optional prompt: text that follows the number when the ticket skill starts (skill flags like `--go` included), or the next message when the agent resumes (there a flag like `--go` is plain text). A refusal (closed issue, wrong number) is shown in the palette.
 - *Ticket: Start Spike…* does the same on a `spike/<nr>-…` branch.
 - *Ticket: Worktree…* — inside a ticket's worktree it offers what can be done with this one: start another agent here (with an optional prompt, as above), or remove it (asking first unless the pull request is merged and nothing is uncommitted; the ticket's agent windows close with it). Elsewhere it lists the repository's ticket worktrees to pick from. No number to type, so none to get wrong.
 

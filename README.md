@@ -2,7 +2,7 @@
 
 Personal plugin `grmlin` for **Claude Code, Codex and Antigravity (`agy`)**: a GitHub-issue-driven workflow with a review in a fresh context, setup/migration tooling, and engineering skills. One repository serves all three; works across solo projects and team repos.
 
-Every part is a skill. Claude Code and Codex prefix plugin skills (`grmlin:ticket`), Antigravity does not (`ticket`). The first four are started by you only, never picked by the model on its own:
+Every part is a skill. Claude Code and Codex prefix plugin skills (`grmlin:ticket`), Antigravity does not (`ticket`). The first five are started by you only, never picked by the model on its own:
 
 | Skill | Start it with | Use |
 | --- | --- | --- |
@@ -10,6 +10,7 @@ Every part is a skill. Claude Code and Codex prefix plugin skills (`grmlin:ticke
 | `issue` | `/grmlin:issue [idea]` · `$grmlin:issue` · `/issue` | Inspects code/data briefly, drafts a structured GitHub issue (`Goal`, `Context / Evidence`, `Acceptance criteria`, `Open questions`, `Depends on`), and creates it via `gh`. |
 | `setup` | `/grmlin:setup [--audit-only] [--in-place]` · `$grmlin:setup` · `/setup` | Audits a repo against the current plugin version (`AGENTS.md`, `CLAUDE.md`, the profile, issue template, hygiene, squash-merged worktrees) and opens a setup/migration PR. |
 | `review-pr` | `/grmlin:review-pr <pr>` · `$grmlin:review-pr <pr>` · `/review-pr <pr>` | Optional read-only PR review in a fresh context (reads exact PR files via the fetched commit SHA and reports CI checks). For colleagues' PRs or manual PRs — not needed for PRs built by `ticket`. |
+| `rex-ticket` | `/grmlin:rex-ticket <nr>... [--spike] [--agent claude\|codex\|agy] [prompt]` · `$grmlin:rex-ticket …` · `/rex-ticket …` | In a Rex terminal: opens the window the Rex action *Ticket: Start…* opens, with the agent running `ticket` in the ticket's worktree, but from the session you are in, where the prompt is easy to write and paste. Needs only the installed plugin, neither `ticket` on `PATH` nor the Rex actions in your config. See [The `ticket` script](#the-ticket-script). |
 | `change-reviewer` | loaded by the review | The review rules: a diff against acceptance criteria, without knowing the reasoning behind the plan. |
 | `implement` | loaded by `ticket` | The rules for carrying out a planned task: smallest change, verification chain before the commit, deviations and leftovers named. |
 | `design` | loaded for design tickets | The staged flow of a design ticket: a rough sketch of the core model, the user's pick, details for the chosen model, then the handoff. |
@@ -139,7 +140,7 @@ echo 'pcall(require, "tickets")' >> ~/.config/rex/init.lua   # pcall: a missing 
 rex config reload
 ```
 
-They also run from a script, where Rex shows no prompts, so say everything: `rex do ticket_start nr=42 agent=codex prompt="--go"`, `rex do ticket_worktree nr=42 do=remove`.
+They also run from a terminal: `rex do ticket_start nr="42 43" agent=codex prompt="--go"`, `rex do ticket_worktree nr=42 do=remove`. Say everything there, since whatever is missing is asked in the Rex app, and so is a refusal: that one waits until you close it. The skill `rex-ticket` does this for you, without any dialog: from a session in Rex, `/grmlin:rex-ticket 42 43 --go mind the migration` opens the same window. It runs the plugin's own copies of `rex/tickets.lua` and `scripts/ticket` (`rex do <file> --action …`, with `ticket=<path>`), so it shows a refusal in the session instead and needs neither of the installs above.
 
 Tests: `sh tests/ticket.test.sh` and `sh tests/plugin.test.sh`.
 

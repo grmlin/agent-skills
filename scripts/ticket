@@ -9,9 +9,9 @@ set -eu
 usage() {
   cat <<'EOF'
 Usage:
-  ticket <nr> [--spike] [--prompt TEXT] [AGENT [ARGS...]]
+  ticket <nr>... [--spike] [--prompt TEXT] [AGENT [ARGS...]]
                                             create or reuse the worktree, start AGENT in it
-  ticket <nr> [--spike] --print             create or reuse the worktree, print its path
+  ticket <nr>... [--spike] --print          create or reuse the worktree, print its path
   ticket ls [--tsv]                         list this repo's ticket worktrees
   ticket rm <nr> [--spike] [--force]        remove a ticket's worktree and local branch
   ticket --ask | ticket rm --ask            ask for what is missing (number, agent) first
@@ -24,8 +24,16 @@ The issue is read from this repository's GitHub repo, or from the one set in
 $GRMLIN_ISSUES or `git config grmlin.issues` (owner/name) when the team keeps
 its issues in one central repository.
 
---spike works on spike/<nr>-<slug> instead. A number has one branch here at a time:
-while its spike branch exists, "ticket <nr>" refuses and says how to go on.
+Several numbers make one ticket of several issues: one worktree, one branch and
+one pull request for all of them. The first number names branch and worktree
+and alone resumes it later; the branch keeps the others, so every agent that
+starts there gets all of them ("/grmlin:ticket 12 13 14"). Each issue must be
+open and not part of another ticket, and a ticket that is running takes no
+other issues.
+
+--spike works on spike/<nr>-<slug> instead, for one number. A number has one
+branch here at a time: while its spike branch exists, "ticket <nr>" refuses and
+says how to go on.
 
 AGENT defaults to $GRMLIN_AGENT, else claude. The first time claude, codex or
 agy starts in a worktree it gets the ticket skill for <nr> ("/grmlin:ticket <nr>",
@@ -104,6 +112,42 @@ worktree_of() {
 
 is_main_checkout() { [ "$(cd "$1" && pwd -P)" = "$(cd "$root" && pwd -P)" ]; }
 
+# A ticket of several issues keeps them with its branch, first number first, so
+# an agent that starts there later gets all of them. git branch -D drops it.
+kept_issues() {
+  git -C "$root" config --get "branch.$1.grmlinIssues" || printf '%s\n' "${1#*/}" | sed 's/-.*//'
+}
+
+# The branch whose ticket number $1 is part of without being its first. Empty if none.
+part_of() {
+  git -C "$root" config --get-regexp '^branch\..*\.grmlinissues$' | awk -v n="$1" '
+    { for (i = 3; i <= NF; i++) if ($i == n) { b = $1; sub(/^branch\./, "", b); sub(/\.grmlinissues$/, "", b); print b } }' |
+    while read -r b; do
+      if git -C "$root" show-ref --verify --quiet "refs/heads/$b"; then
+        printf '%s\n' "$b"
+        break
+      fi
+    done
+}
+
+first_number() {
+  f=${1#*/}
+  printf '%s' "${f%%-*}"
+}
+
+# "12 13 14" → "#12 #13 #14"
+hashed() { printf '%s' "$1" | sed 's/^/#/; s/ / #/g'; }
+sorted() { printf '%s' "$1" | tr ' ' '\n' | sort -n | tr '\n' ' '; }
+
+# Sets title to the title of issue $1, or refuses one that is not open.
+read_issue() {
+  issue=$(cd "$root" && gh issue view "$1" ${issues_repo:+-R "$issues_repo"} --json title,state --jq '.state + " " + .title') ||
+    die "cannot read issue #$1 in ${issues_repo:-this repository} (open ones: gh issue list${issues_repo:+ -R $issues_repo})"
+  state=${issue%% *}
+  [ "$state" = OPEN ] || die "issue #$1 is $state"
+  title=${issue#* }
+}
+
 # At most 40 characters, cut between words rather than inside one.
 slugify() {
   s=$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]' | LC_ALL=C sed 's/[^a-z0-9]\{1,\}/-/g; s/^-//; s/-$//')
@@ -124,10 +168,15 @@ copy_ignored() {
 }
 
 cmd_start() {
-  nr=$1 kind=$2 print_only=$3 extra=$4
+  nrs=$1 kind=$2 print_only=$3 extra=$4
   shift 4
+  # The first number names branch and worktree; the others join its ticket.
+  nr=${nrs%% *}
+  others=${nrs#"$nr"}
+  others=${others# }
   [ $# -gt 0 ] || set -- "${GRMLIN_AGENT:-claude}"
   # Said before the worktree is made, so a wrong call leaves nothing behind.
+  [ -z "$others" ] || [ "$kind" = ticket ] || die "--spike takes one issue number"
   if [ -n "$extra" ]; then
     [ "$print_only" = no ] || die "--prompt starts an agent, --print does not"
     case "$#:$1" in
@@ -140,25 +189,40 @@ cmd_start() {
   git -C "$root" fetch --quiet origin 2>/dev/null || note "could not fetch origin, using what is here"
 
   branch=$(local_branches "$kind" "$nr")
-  if [ -z "$branch" ]; then
+  if [ -n "$branch" ]; then
+    only_one "$branch" "$nr"
+    # A running ticket keeps its issues: its first number alone resumes it.
+    issues=$(kept_issues "$branch")
+    [ -z "$others" ] || [ "$(sorted "$nrs")" = "$(sorted "$issues")" ] ||
+      die "$branch is the ticket of $(hashed "$issues") and takes no other issues — resume it: ticket $nr"
+  else
     find_other "$kind" "$nr"
     [ -z "$other" ] ||
       die "#$nr has $other here — resume it: ticket $nr$other_flag, or remove it first: ticket rm $nr$other_flag"
+    in=$(part_of "$nr")
+    [ -z "$in" ] || die "#$nr is part of $in — resume it: ticket $(first_number "$in")"
+    for o in $others; do
+      had=$(local_branches ticket "$o"; local_branches spike "$o")
+      [ -z "$had" ] || die "#$o has $(printf '%s' "$had" | head -n 1) here — it cannot join the ticket of #$nr"
+      in=$(part_of "$o")
+      [ -z "$in" ] || die "#$o is part of $in — it cannot join the ticket of #$nr"
+    done
     branch=$(remote_branches "$kind" "$nr")
+    only_one "$branch" "$nr"
+    issues_repo=${GRMLIN_ISSUES:-$(git -C "$root" config --get grmlin.issues || :)}
+    # A branch only on origin was started elsewhere; the issues new to it are read.
+    [ -n "$branch" ] || read_issue "$nr"
+    lead_title=${title:-}
+    for o in $others; do read_issue "$o"; done
+    issues=$nrs
   fi
-  only_one "$branch" "$nr"
 
   path=
   [ -z "$branch" ] || path=$(worktree_of "$branch")
 
   if [ -z "$path" ]; then
     if [ -z "$branch" ]; then
-      issues=${GRMLIN_ISSUES:-$(git -C "$root" config --get grmlin.issues || :)}
-      issue=$(cd "$root" && gh issue view "$nr" ${issues:+-R "$issues"} --json title,state --jq '.state + " " + .title') ||
-        die "cannot read issue #$nr in ${issues:-this repository} (open ones: gh issue list${issues:+ -R $issues})"
-      state=${issue%% *}
-      [ "$state" = OPEN ] || die "issue #$nr is $state"
-      slug=$(slugify "${issue#* }")
+      slug=$(slugify "$lead_title")
       branch=$kind/$nr-${slug:-work}
       path=$wt_root/$(printf '%s' "$branch" | tr / -)
       git -C "$root" worktree add --quiet --no-track -b "$branch" "$path" "origin/$base"
@@ -170,6 +234,7 @@ cmd_start() {
         git -C "$root" worktree add --quiet --track -b "$branch" "$path" "origin/$branch"
       fi
     fi
+    [ "$issues" = "$nr" ] || git -C "$root" config "branch.$branch.grmlinIssues" "$issues"
   elif is_main_checkout "$path"; then
     note "$branch is checked out in the main checkout, working there"
   fi
@@ -182,7 +247,7 @@ cmd_start() {
     return
   fi
 
-  note "#$nr → $path ($branch)"
+  note "$(hashed "$issues") → $path ($branch)"
   cd "$path"
   [ $# -eq 1 ] || exec "$@"
   # Each harness names the ticket skill its own way and resumes its own way.
@@ -192,7 +257,7 @@ cmd_start() {
     agy) skill=/ticket ;;
     *) exec "$@" ;;
   esac
-  task="$skill $nr"
+  task="$skill $issues"
   case $branch in spike/*) task="$task --spike" ;; esac
   task="$task${extra:+ $extra}"
   # Resuming fails where the agent has no session yet, as in a worktree that
@@ -262,6 +327,8 @@ cmd_rm() {
   if [ -z "$branch" ]; then
     find_other "$kind" "$nr"
     [ -z "$other" ] || die "no $kind branch for #$nr here, but $other: ticket rm $nr$other_flag"
+    in=$(part_of "$nr")
+    [ -z "$in" ] || die "#$nr is part of $in — remove it: ticket rm $(first_number "$in")"
     die "no $kind branch for #$nr here"
   fi
   only_one "$branch" "$nr"
@@ -346,7 +413,14 @@ case "${1:-}" in
     cmd_rm "$nr" "$kind" "$force"
     ;;
   *)
-    nr='' kind=ticket print_only=no asking=no extra=''
+    nrs='' kind=ticket print_only=no asking=no extra=''
+    # Each number once, in the order given.
+    add_number() {
+      case " $nrs " in
+        *" $1 "*) ;;
+        *) nrs=${nrs:+$nrs }$1 ;;
+      esac
+    }
     while [ $# -gt 0 ]; do
       case $1 in
         --spike) kind=spike ;;
@@ -357,19 +431,16 @@ case "${1:-}" in
           extra=$2
           shift
           ;;
-        \#[0-9]* | [0-9]*)
-          [ -z "$nr" ] || break
-          nr=${1#\#}
-          ;;
+        \#[0-9]* | [0-9]*) add_number "${1#\#}" ;;
         *) break ;;
       esac
       shift
     done
     if [ "$asking" = yes ]; then
       find_root
-      if [ -z "$nr" ]; then
-        ask "$repo: $kind number"
-        nr=${answer#\#}
+      if [ -z "$nrs" ]; then
+        if [ "$kind" = spike ]; then ask "$repo: spike number"; else ask "$repo: ticket number(s)"; fi
+        for a in $(printf '%s' "$answer" | tr ',' ' '); do add_number "${a#\#}"; done
       fi
       if [ $# -eq 0 ] && [ "$print_only" = no ]; then
         ask "agent [${GRMLIN_AGENT:-claude}]" optional
@@ -377,10 +448,10 @@ case "${1:-}" in
         [ -z "$answer" ] || set -- $answer
       fi
     fi
-    case $nr in
-      "" | *[!0-9]*) die "which ticket? (ticket <nr>, see ticket --help)" ;;
+    case " $nrs " in
+      "  " | *[!0-9\ ]*) die "which ticket? (ticket <nr>, see ticket --help)" ;;
     esac
     find_root
-    cmd_start "$nr" "$kind" "$print_only" "$extra" "$@"
+    cmd_start "$nrs" "$kind" "$print_only" "$extra" "$@"
     ;;
 esac

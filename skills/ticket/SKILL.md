@@ -1,13 +1,13 @@
 ---
 name: ticket
 description: Plan a GitHub issue, implement it task by task in a worktree, have the result reviewed in a fresh context, and open a PR
-argument-hint: "<issue-number> [--go] [--spike | --decision | --design] [--delegate] [--in-place] [notes…]"
+argument-hint: "<issue-number>... [--go] [--spike | --decision | --design] [--delegate] [--in-place] [notes…]"
 disable-model-invocation: true
 ---
 
 # ticket
 
-The user gave this skill an issue number (`<nr>`) and maybe these flags:
+The user gave this skill an issue number (`<nr>`), or several (see **Several issues** below), and maybe these flags:
 - `--go` — skip approval after the plan
 - `--spike` — exploration/measurement on a throwaway branch `spike/<nr>-<short-name>`, no TDD dogma, no PR to the default branch; post structured findings to the issue
 - `--decision` — ADR, RFC or spec-only ticket; no TDD or code verification chain, focus on evidence and consistency
@@ -16,6 +16,8 @@ The user gave this skill an issue number (`<nr>`) and maybe these flags:
 - `--in-place` — work in the current checkout instead of a dedicated git worktree (only when explicitly requested)
 
 Any other text that came with the number is the user's note for this run (a focus, a constraint, a hint): weigh it like a message from the user. It does not lift the approval stop in Section 3 (only `--go` does) or the review in Section 5.
+
+**Several issues.** The numbers at the start, before any flag or note (`12 13 14`), make **one** ticket: one worktree, one branch, one plan, one review, one PR. The first is `<nr>`: it names branch and worktree, as everywhere below. Each step below that reads, asks about, checks or closes "the issue" does so for every issue of the ticket: read each one, ask each one's open questions and record the answers in that issue, move each one's project status, take each one's acceptance criteria (marked `#13: …` in the plan and for the review), and close each one in the PR body. An issue blocked only by another issue of this ticket is not blocked. The ticket has one type: if the issues need different ones, or `--spike` came with several numbers, stop and say to run them separately.
 
 **Rule one: You plan and implement in this session, and you never sign off on your own work.** You have read the code and you hold the plan, so you carry it out and correct it when the code proves it wrong. The check is not yours: every ticket ends with a review in a fresh context that gets the diff and the criteria but never your reasoning.
 
@@ -71,7 +73,7 @@ Unless the profile's `## Open questions` sets `off`: if the issue's `## Open que
 - **Already inside the ticket's linked worktree:** stay, with its branch checked out.
 - **From the main checkout** (unless `--in-place`): create or reuse the worktree with the plugin's script. It fetches `origin`, continues a branch the ticket already has (local or only on `origin`), otherwise cuts a new one from `origin/<default-branch>`, never touches the main checkout, and prints the path — your `worktree_path`:
   ```bash
-  <plugin-root>/scripts/ticket <nr> --print    # spike: add --spike
+  <plugin-root>/scripts/ticket <nr> --print    # spike: add --spike; several issues: all numbers, first one first
   ```
   Profile overrides go in as environment: `GRMLIN_WORKTREES=<root>`, `GRMLIN_BASE=<branch>`. If the script fails, stop and report its message — do not rebuild the worktree by hand.
 
@@ -113,7 +115,7 @@ Task commits are local checkpoints (the PR is squash-merged by default), not a s
    - **A task you cannot finish** (`blocked` or `partial`): do not commit it and do not move on. Say what is missing and ask the user.
    - If the code proves the plan wrong, correct the plan and say so; a corrected plan is not a deviation. A change to the scope, to an acceptance criterion or to a decision goes to the user first.
    - **A delegated task** goes to an implementer subagent inside `worktree_path` instead; read its report and commit by the same rule. On `blocked` or `partial`, do not move on: finish the remainder yourself — or, when every task is delegated, send it to a **new** implementer — or escalate to the user if it needs a decision. One implementer at a time, and do not edit in the worktree yourself while it runs: diffs and build caches would collide.
-2. **Review — one, always.** After the last task is committed, have the change reviewed in a fresh context (Subagents, above): in Claude Code `grmlin:change-reviewer` with `model: opus`; in Codex and Antigravity the session's model. Effort `high` if the diff touches core paths, else `medium`. The diff scope is `origin/<default-branch>...HEAD`, against the **whole issue's** acceptance criteria. Pass **only** `worktree_path`, `main_repo_path`, the ticket type, the diff scope and the acceptance criteria (for a design handoff also `boards_path`) — **never** your reasoning for the plan. The reviewer runs the verification chain itself. You implemented this, so you are the wrong one to judge it: no ticket skips this review, however small.
+2. **Review — one, always.** After the last task is committed, have the change reviewed in a fresh context (Subagents, above): in Claude Code `grmlin:change-reviewer` with `model: opus`; in Codex and Antigravity the session's model. Effort `high` if the diff touches core paths, else `medium`. The diff scope is `origin/<default-branch>...HEAD`, against the **whole issue's** acceptance criteria (every issue's, with several). Pass **only** `worktree_path`, `main_repo_path`, the ticket type, the diff scope and the acceptance criteria (for a design handoff also `boards_path`) — **never** your reasoning for the plan. The reviewer runs the verification chain itself. You implemented this, so you are the wrong one to judge it: no ticket skips this review, however small.
 3. **Act on the verdict:**
    - **`ship`:** Go to Section 6. Do **not** trigger another round for `SHOULD_FIX` items — collect them verbatim (with `path:line`) for the PR body and the report so the user can decide.
    - **`fix-first`:** Fix the reviewer's exact `MUST_FIX` list plus any sensible `SHOULD_FIX` items — yourself, or through a **new** implementer when every task is delegated — commit the fix as its own commit, then review again.
@@ -126,11 +128,11 @@ Task commits are local checkpoints (the PR is squash-merged by default), not a s
 
 - **`standard`, `decision`, `design`:**
   - Commit messages and PR titles default to **Conventional Commits** (`feat:`, `fix:`, `chore:`, `docs:`, `refactor:`, `test:`) unless the profile's `## Commit and PR` says otherwise.
-  - Once the review says `ship`: push the branch and open a PR against `<default-branch>`. The PR body ends with `Closes #<nr>` (`Closes <issues_repo>#<nr>` with a central issue repository) — or, when the plan names parts in other repositories, `Refs` instead, and the body names those parts: the issue stays open until the user closes it once every part is merged. The body holds: a concise summary, measurements/counts (with basis), what was verified, unaddressed `SHOULD_FIX` notes (with `path:line`), the **manual/device check as a checkbox list** (ticked on the PR before merge), and for visual/UI tickets the verified views and the local `/tmp/…` screenshot path (`gh` cannot upload images).
+  - Once the review says `ship`: push the branch and open a PR against `<default-branch>`. The PR body ends with `Closes #<nr>` (`Closes <issues_repo>#<nr>` with a central issue repository; with several issues one such line each, since GitHub closes only an issue its own keyword names) — or, when the plan names parts in other repositories, `Refs` instead, and the body names those parts: the issue stays open until the user closes it once every part is merged. The body holds: a concise summary, measurements/counts (with basis), what was verified, unaddressed `SHOULD_FIX` notes (with `path:line`), the **manual/device check as a checkbox list** (ticked on the PR before merge), and for visual/UI tickets the verified views and the local `/tmp/…` screenshot path (`gh` cannot upload images).
   - If the issue is on a GitHub project, move it to the option that clearly means "in review", if there is one (as in Section 1). With parts in other repositories, leave it "in progress" and say in the report which parts are still open.
   - Check CI after opening the PR (`gh pr checks <pr> --watch` if workflows exist) and put the result in the report; a failing check is reported as such, never as success.
   - **Never merge on your own.** Squash-merge only when the user says so in that moment **and** CI is green.
-  - **Keep the worktree until after merge** for manual checks and follow-up fixes. When the user later asks to clean up, leave the worktree and run `<plugin-root>/scripts/ticket rm <nr>` from `main_repo_path`: it removes worktree and branch once the PR is merged and nothing is uncommitted; if it refuses, relay why and pass `--force` only when the user says so.
+  - **Keep the worktree until after merge** for manual checks and follow-up fixes. When the user later asks to clean up, leave the worktree and run `<plugin-root>/scripts/ticket rm <nr>` (the first number only) from `main_repo_path`: it removes worktree and branch once the PR is merged and nothing is uncommitted; if it refuses, relay why and pass `--force` only when the user says so.
 - **`spike`:**
   - Commit the throwaway harness/results in the spike worktree for a stable local SHA; no PR against `<default-branch>`, no push unless asked.
   - Post a structured comment to issue `<nr>` (`gh issue comment <nr>`) with the findings, numbers (with counting basis), comparison notes and recommendation — no local paths or unpushed SHAs in it (those go in the report).
@@ -141,7 +143,7 @@ Task commits are local checkpoints (the PR is squash-merged by default), not a s
 ## 7. Report
 
 Briefly report:
-- What changed and the ticket type used
+- What changed and the ticket type used (with several issues: what changed for each)
 - Verification chain result, reviewer verdict(s), and PR CI status
 - Commit SHAs, `worktree_path`, and PR link (or spike comment link + local spike branch)
 - Manual/device check still for the user (if any)

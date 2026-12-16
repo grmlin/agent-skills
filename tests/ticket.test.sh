@@ -29,7 +29,9 @@ cat >"$tmp/fakebin/gh" <<'EOF'
 case "$1 $2" in
   "issue view")
     printf '%s\n' "$*" >"$GH_LOG"
-    [ -n "${FAKE_ISSUE:-}" ] || exit 1; printf '%s\n' "$FAKE_ISSUE" ;;
+    # FAKE_ISSUE_<nr>, set even when empty, wins over FAKE_ISSUE for that number.
+    eval "issue=\${FAKE_ISSUE_$3-\${FAKE_ISSUE:-}}"
+    [ -n "$issue" ] || exit 1; printf '%s\n' "$issue" ;;
   "pr list")
     case "$*" in
       *number,state*) printf '%s\n' "${FAKE_PR_LS:-no PR}" ;;
@@ -234,14 +236,63 @@ has "--prompt with --print is refused" "$out" "--prompt starts an agent"
 out=$(cd "$app" && "$ticket" 85 --prompt 2>&1)
 has "--prompt without a text is refused" "$out" "--prompt needs a text"
 
+# --- several issues in one ticket ---------------------------------------------------------------
+export FAKE_ISSUE_100="OPEN Lead issue" FAKE_ISSUE_101="OPEN Second" FAKE_ISSUE_102="OPEN Third"
+p=$(cd "$app" && "$ticket" 100 '#101' 102 101 --print)
+is "several issues: branch and path follow the first" "$p $(git -C "$p" branch --show-current)" "$wt/ticket-100-lead-issue ticket/100-lead-issue"
+is "one worktree for all of them" "$(git -C "$app" worktree list | grep -c -e 'ticket-10[012]')" "1"
+is "the issues are kept with the branch, without duplicates" "$(git -C "$app" config --get branch.ticket/100-lead-issue.grmlinIssues)" "100 101 102"
+(cd "$app" && "$ticket" 100 2>/dev/null)
+is "the first number alone starts the skill with all of them" "$(cat "$CLAUDE_LOG")" "$p|/grmlin:ticket 100 101 102"
+(cd "$app" && "$ticket" 100 --prompt "--go" codex 2>/dev/null)
+is "another agent starting later gets all of them, then the prompt" "$(cat "$CLAUDE_LOG")" "$p|\$grmlin:ticket 100 101 102 --go"
+(cd "$app" && "$ticket" 100 102 101 2>/dev/null)
+is "the same numbers, the others in any order, resume it" "$(cat "$CLAUDE_LOG")" "$p|--continue"
+out=$(cd "$app" && "$ticket" 100 103 --print 2>&1)
+has "a running ticket takes no other issues" "$out" "ticket/100-lead-issue is the ticket of #100 #101 #102 and takes no other issues"
+out=$(cd "$app" && "$ticket" 51 52 --print 2>&1)
+has "nor does a running ticket of one issue" "$out" "ticket/51-local-only is the ticket of #51 and takes no other issues"
+out=$(cd "$app" && "$ticket" 101 --print 2>&1)
+has "a number in another's ticket says where it is" "$out" "#101 is part of ticket/100-lead-issue — resume it: ticket 100"
+out=$(cd "$app" && "$ticket" 102 --spike --print 2>&1)
+has "also as a spike" "$out" "#102 is part of ticket/100-lead-issue"
+is "and no branch was made for them" "$(git -C "$app" branch --list 'ticket/10[12]-*' 'spike/10[12]-*')" ""
+out=$(cd "$app" && "$ticket" rm 101 2>&1)
+has "rm of a number in another's ticket says which to remove" "$out" "#101 is part of ticket/100-lead-issue — remove it: ticket rm 100"
+
+out=$(cd "$app" && FAKE_ISSUE_110="OPEN New" FAKE_ISSUE_111="CLOSED Done" "$ticket" 110 111 --print 2>&1)
+has "a closed issue among several is refused" "$out" "issue #111 is CLOSED"
+out=$(cd "$app" && FAKE_ISSUE_110="OPEN New" FAKE_ISSUE_112="" "$ticket" 110 112 --print 2>&1)
+has "an unreadable issue among several is refused" "$out" "cannot read issue #112"
+out=$(cd "$app" && FAKE_ISSUE="OPEN x" "$ticket" 110 51 --print 2>&1)
+has "a number with a branch of its own cannot join" "$out" "#51 has ticket/51-local-only here — it cannot join the ticket of #110"
+out=$(cd "$app" && FAKE_ISSUE="OPEN x" "$ticket" 110 60 --print 2>&1)
+has "nor one with a spike branch" "$out" "#60 has spike/60-measure-it here"
+out=$(cd "$app" && FAKE_ISSUE="OPEN x" "$ticket" 110 101 --print 2>&1)
+has "nor one in another's ticket" "$out" "#101 is part of ticket/100-lead-issue — it cannot join the ticket of #110"
+out=$(cd "$app" && FAKE_ISSUE="OPEN x" "$ticket" 110 111 --spike --print 2>&1)
+has "a spike takes one issue" "$out" "--spike takes one issue number"
+is "none of these made a branch" "$(git -C "$app" branch --list '*/110-*')" ""
+
+(cd "$app" && "$ticket" rm 100 --force 2>/dev/null)
+is "rm takes the kept issues with the branch" "$(git -C "$app" config --get branch.ticket/100-lead-issue.grmlinIssues || echo none)" "none"
+p=$(cd "$app" && "$ticket" 101 --print 2>/dev/null)
+is "and the numbers are free again" "$(git -C "$p" branch --show-current)" "ticket/101-second"
+(cd "$app" && "$ticket" rm 101 --force 2>/dev/null)
+unset FAKE_ISSUE_100 FAKE_ISSUE_101 FAKE_ISSUE_102
+
 # --- asking on the terminal -------------------------------------------------------------------
 out=$(cd "$app" && printf '80\n\n' | "$ticket" --ask 2>&1)
-has "--ask names the repo" "$out" "app: ticket number: "
+has "--ask names the repo" "$out" "app: ticket number(s): "
 is "--ask: number typed, agent left empty starts the default agent" "$(cat "$CLAUDE_LOG")" "$wt/ticket-80-start-claude|--continue"
 out=$(cd "$app" && printf '#80\nsh -c pwd\n' | "$ticket" --ask 2>/dev/null)
 is "--ask: a typed agent runs with its arguments" "$out" "$wt/ticket-80-start-claude"
 out=$(cd "$app" && printf 'pwd\n' | "$ticket" --ask 80 2>&1)
 has "--ask with a number only asks for the agent" "$out" "agent [claude]: "
+(cd "$app" && printf '120 #121, 122\n\n' | FAKE_ISSUE="OPEN Asked together" "$ticket" --ask >/dev/null 2>&1)
+is "--ask takes several numbers" "$(cat "$CLAUDE_LOG")" "$wt/ticket-120-asked-together|/grmlin:ticket 120 121 122"
+out=$(cd "$app" && printf '\n' | "$ticket" --ask --spike 2>&1)
+has "--ask for a spike asks for one number" "$out" "app: spike number: "
 : >"$CLAUDE_LOG"
 (cd "$app" && printf '\n' | "$ticket" --ask >/dev/null 2>&1)
 is "--ask: nothing typed does nothing and is no error" "$? $(cat "$CLAUDE_LOG")" "0 "

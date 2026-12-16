@@ -7,7 +7,8 @@
 -- palette; bind keys with rex.bind("…", "ticket_start") if you like.
 --
 --   Ticket: Start…         number, agent and an optional prompt, from anywhere in
---                          the repository
+--                          the repository; several numbers make one ticket of
+--                          several issues
 --   Ticket: Start Spike…   the same on a spike/<nr>-… branch
 --   Ticket: Worktree…      inside a ticket's worktree: what can be done with this
 --                          one. Elsewhere: pick one of the repository's first.
@@ -152,6 +153,15 @@ local function agent_window(label, dir, argv)
   }
 end
 
+-- The ticket's numbers for the script: all that were typed, else its first. A
+-- ticket of several issues started again by its first number gets the others
+-- from the script, which keeps them with the branch.
+local function numbers(t)
+  local argv = {}
+  for _, n in ipairs(t.nrs or { t.nr }) do argv[#argv + 1] = n end
+  return argv
+end
+
 -- Creates or reuses the worktree first, so a refusal (closed issue, wrong
 -- number, a spike in the way) is told in the palette and opens no window. The
 -- window starts in the worktree: Rex knows a terminal by the directory its shell
@@ -159,10 +169,12 @@ end
 local function open_agent(args, dir, repo, t, agent)
   local text, why = ask_prompt(args, label_of(t, repo) .. " · " .. agent .. ": prompt")
   if why == "stop" then return end
-  local r, said = ticket(dir, with_kind({ t.nr, "--print" }, t.kind))
+  local check = numbers(t)
+  check[#check + 1] = "--print"
+  local r, said = ticket(dir, with_kind(check, t.kind))
   if not r.ok then return tell(said, true) end
   local path = r.stdout:gsub("%s+$", "")
-  local argv = with_prompt(with_kind({ t.nr }, t.kind), text)
+  local argv = with_prompt(with_kind(numbers(t), t.kind), text)
   argv[#argv + 1] = agent
   local spec = agent_window(label_of(t, repo), path, argv)
   if args.dry then return spec end
@@ -175,7 +187,10 @@ local function start(ctx, args, kind)
 
   local nr, why = args.nr, nil
   if nr == nil then
-    nr, why = prompt(rex.ui.input, { title = what .. " in " .. repo .. ": issue number", placeholder = "42" })
+    nr, why = prompt(rex.ui.input, {
+      title = what .. " in " .. repo .. (kind == "spike" and ": issue number" or ": issue number(s)"),
+      placeholder = kind == "spike" and "42" or "42 — or 42 43 44 for one ticket of several issues",
+    })
     if why == "stop" then return end
     if why == "no prompts" then
       -- Run through `rex do` without a number: ask in the new window instead.
@@ -185,13 +200,20 @@ local function start(ctx, args, kind)
       return rex.session.new_window(spec)
     end
   end
-  nr = tostring(nr):gsub("^%s*#?", ""):match("^(%d+)%s*$")
-  if not nr then return tell("that is not an issue number", true) end
+  -- One number, or several for one ticket: "42 43", "#42, #43". The script
+  -- checks the rest (open issues, a spike of one number).
+  local nrs = {}
+  for word in tostring(nr):gmatch("[^%s,]+") do
+    local n = word:match("^#?(%d+)$")
+    if not n then return tell(word .. " is not an issue number", true) end
+    nrs[#nrs + 1] = n
+  end
+  if #nrs == 0 then return tell("that is not an issue number", true) end
 
   local agent
-  agent, why = pick_agent(args, what .. " #" .. nr .. " in " .. repo .. ": which agent?")
+  agent, why = pick_agent(args, what .. " #" .. table.concat(nrs, " #") .. " in " .. repo .. ": which agent?")
   if why == "stop" then return end
-  return open_agent(args, dir, repo, { kind = kind, nr = nr }, agent or AGENTS[1])
+  return open_agent(args, dir, repo, { kind = kind, nr = nrs[1], nrs = nrs }, agent or AGENTS[1])
 end
 
 -- The repository's ticket worktrees, as `ticket ls --tsv` reports them.

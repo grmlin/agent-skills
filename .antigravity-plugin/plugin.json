@@ -1,7 +1,7 @@
 {
   "name": "grmlin",
-  "version": "2.8.0",
-  "description": "Issue-to-PR workflow for Claude Code, Codex and Antigravity: ticket, issue, setup and review-pr skills that plan and implement in one session and have every ticket reviewed in a fresh context, plus implement, design, tdd, diagnose and change-reviewer skills.",
+  "version": "2.9.0",
+  "description": "Issue-to-PR workflow for Claude Code, Codex and Antigravity: ticket, issue, setup and review-pr skills that plan and implement in one session and have every ticket reviewed in a fresh context, plus implement, design, tdd, diagnose and change-reviewer skills, and rex-ticket to start a ticket in a new Rex window.",
   "author": {
     "name": "grmlin"
   },

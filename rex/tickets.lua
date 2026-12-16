@@ -15,9 +15,13 @@
 --
 -- Everything is asked and answered in the palette. The only windows opened are
 -- the ones an agent runs in. The git work lives in scripts/ticket, which must be
--- on PATH as `ticket`.
+-- on PATH as `ticket`, unless an action is given its path as ticket=… (the
+-- rex-ticket skill passes the plugin's own copy).
 
 local TICKET = "ticket"
+-- The script this run of an action uses: TICKET, or the one given as ticket=….
+local ticket_bin = TICKET
+local function use_ticket(args) ticket_bin = args.ticket or TICKET end
 local AGENTS = { "claude", "codex", "agy" }
 local TERMINAL = "com.superlogical.terminal"
 
@@ -76,10 +80,10 @@ end
 
 -- Runs the script. Returns its result and, for people, its last "ticket: …" line.
 local function ticket(dir, argv)
-  local cmd = { TICKET }
+  local cmd = { ticket_bin }
   for _, a in ipairs(argv) do cmd[#cmd + 1] = a end
   local r, err = rex.exec(cmd, { cwd = dir, timeout = 120, env = env() })
-  if not r then error("cannot run `ticket`: " .. tostring(err) .. " — is it on your shell's PATH?", 0) end
+  if not r then error("cannot run `" .. ticket_bin .. "`: " .. tostring(err) .. " — is it on your shell's PATH?", 0) end
   local said
   for line in r.stderr:gmatch("[^\n]+") do said = line:match("^ticket: (.+)") or said end
   return r, said or r.stderr:gsub("%s+$", "")
@@ -142,7 +146,7 @@ end
 -- closes when the agent ends, but stays when the command fails within a minute:
 -- an agent that does not start must not vanish with its message.
 local function agent_window(label, dir, argv)
-  local cmd = { TICKET }
+  local cmd = { ticket_bin }
   for _, a in ipairs(argv) do cmd[#cmd + 1] = a end
   return {
     window_label = label,
@@ -320,22 +324,31 @@ rex.action{
   name = "ticket_start",
   title = "Ticket: Start…",
   description = "Create or reuse the worktree of a GitHub issue and start an agent in it, in a new window.",
-  args = { nr = "any?", agent = "string?", prompt = "string?", dir = "string?", dry = "boolean?" },
-  run = function(ctx, args) return start(ctx, args, "ticket") end,
+  args = { nr = "any?", agent = "string?", prompt = "string?", dir = "string?", ticket = "string?", dry = "boolean?" },
+  run = function(ctx, args)
+    use_ticket(args)
+    return start(ctx, args, "ticket")
+  end,
 }
 
 rex.action{
   name = "ticket_spike",
   title = "Ticket: Start Spike…",
   description = "The same for a spike: a spike/<nr>-… branch and worktree.",
-  args = { nr = "any?", agent = "string?", prompt = "string?", dir = "string?", dry = "boolean?" },
-  run = function(ctx, args) return start(ctx, args, "spike") end,
+  args = { nr = "any?", agent = "string?", prompt = "string?", dir = "string?", ticket = "string?", dry = "boolean?" },
+  run = function(ctx, args)
+    use_ticket(args)
+    return start(ctx, args, "spike")
+  end,
 }
 
 rex.action{
   name = "ticket_worktree",
   title = "Ticket: Worktree…",
   description = "In a ticket's worktree: start another agent or remove it. Elsewhere: pick one of the repository's ticket worktrees first.",
-  args = { nr = "any?", spike = "boolean?", ["do"] = "string?", agent = "string?", prompt = "string?", force = "boolean?", dir = "string?", dry = "boolean?" },
-  run = manage,
+  args = { nr = "any?", spike = "boolean?", ["do"] = "string?", agent = "string?", prompt = "string?", force = "boolean?", dir = "string?", ticket = "string?", dry = "boolean?" },
+  run = function(ctx, args)
+    use_ticket(args)
+    return manage(ctx, args)
+  end,
 }

@@ -1,0 +1,5 @@
+interface:
+  display_name: "Rex Ticket"
+  short_description: "Start a ticket in a new Rex window"
+policy:
+  allow_implicit_invocation: false

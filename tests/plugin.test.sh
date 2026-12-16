@@ -18,7 +18,7 @@ fail() {
 is() { if [ "$2" = "$3" ]; then ok "$1"; else fail "$1" "expected: $3 | got: $2"; fi; }
 
 # Skills the user starts; every other skill may be picked by the model itself.
-user_invoked="issue review-pr setup ticket"
+user_invoked="issue review-pr rex-ticket setup ticket"
 
 version_of() { sed -n 's/^ *"version": *"\([^"]*\)".*/\1/p' "$1" 2>/dev/null; }
 frontmatter() { awk 'NR == 1 && $0 != "---" { exit } NR > 1 && $0 == "---" { exit } NR > 1' "$1"; }

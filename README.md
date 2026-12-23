@@ -31,7 +31,7 @@ Other parts:
 - **`AGENTS.md`** is the single source of truth for project context, architecture rules, conventions and verification commands (works with Claude Code, Codex, Antigravity and other tools).
 - **`CLAUDE.md`** contains a single line: `@AGENTS.md` (zero drift, Windows-safe).
 - **`.agents/workflow.md`** holds only the process profile for the `ticket` skill (`<!-- profile_version: 3 -->`); older setups have it at `.claude/workflow.md`, which still works and which `setup` moves: models per area, `Read first` map, worktree bootstrap/overrides, test/fixture deltas, PR/commit overrides, how to start and drive the product for `verify-change` (`## Verify`), and the risk paths (in `## Review`). It does **not** repeat rules from `AGENTS.md`. Format: [`docs/workflow-profile.md`](docs/workflow-profile.md).
-- **GitHub is the single source of truth for issues and status** (milestones, parent issues with tasklists, PR bodies for results and manual/device checks). No bookkeeping PRs to mirror issues in `tasks/todo.md`.
+- **GitHub is the single source of truth for issues and status** (milestones, parent issues with tasklists, PR bodies for results, verify's report and the manual checks verify could not do). No bookkeeping PRs to mirror issues in `tasks/todo.md`.
 
 A repo must not keep its own `.claude/commands/ticket.md`, `.claude/agents/implementer.md`, `.claude/agents/change-reviewer.md` or stale `.codex/agents/` copies — they drift. Run the `setup` skill to onboard a new repo or migrate an existing one to v3.
 

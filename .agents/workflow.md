@@ -19,6 +19,8 @@
   - `scripts/ticket` — `rm` deletes worktrees and branches.
   - `rex/tickets.lua` — opens and closes windows in the user's Rex app.
   - `skills/ticket/` — pushes branches, opens pull requests, merges.
+  - `skills/setup/` — pushes a branch and opens a pull request in other repositories.
+  - `skills/rex-ticket/` — opens windows in the user's Rex app.
 
 ## Verify
 - Start: throwaway repositories as `tests/ticket.test.sh` builds them (a bare `origin` and a clone in a temporary directory). A local branch with `git config branch.<branch>.grmlinIssues` stands in for a ticket without asking GitHub.

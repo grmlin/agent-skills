@@ -23,7 +23,7 @@ Tests prove what someone thought of; a run of the product shows what it does. Yo
 Take the first that exists:
 1. **The repo's own verify skill:** a skill named `verify` or `verify-…` in the repo (for example under `.claude/skills/` or `.agents/skills/`), or the one the profile's `## Verify` names. Follow it instead of sections 3 and 4, and still end with the report of section 5.
 2. **The profile's `## Verify`:** its start command, how to drive the product, its main flows, its off limits.
-3. **Neither:** only commands the repo documents (`AGENTS.md`, README, package scripts, Makefile) that change nothing outside throwaway data, such as a CLI on a temporary directory, a dev server on seed data, or a dry run. Everything else goes under `NOT_VERIFIED`, with the hint that the `setup` skill can propose a `## Verify`.
+3. **Neither:** only commands the repo documents (`AGENTS.md`, README, package scripts, Makefile) that change nothing outside throwaway data, such as a CLI on a temporary directory, a dev server on seed data, or a dry run. Everything else goes under `NOT_VERIFIED`, with the hint that the `setup` skill can propose a `## Verify`. An older profile may still name a screenshot or visual check command in its `## Review`: use that one for screenshots.
 
 ## 3. Ground rules
 

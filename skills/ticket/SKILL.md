@@ -121,7 +121,7 @@ Task commits are local checkpoints (the PR is squash-merged by default), not a s
 3. **Review — one, always.** After verify (other ticket types: after the last task commit), have the change reviewed in a fresh context (Subagents, above): in Claude Code `grmlin:change-reviewer` with `model: opus`; in Codex and Antigravity the session's model. Effort `high` if the diff touches core paths, else `medium`. The diff scope is `origin/<default-branch>...HEAD`, against the **whole issue's** acceptance criteria (every issue's, with several). Pass **only** `worktree_path`, `main_repo_path`, the ticket type, the diff scope and the acceptance criteria (for a design handoff also `boards_path`) — **never** your reasoning for the plan. The reviewer runs the verification chain itself. You implemented this, so you are the wrong one to judge it: no ticket skips this review, however small.
 4. **Act on the verdict:**
    - **`ship`:** Go to Section 6. Do **not** trigger another round for `SHOULD_FIX` items — collect them verbatim (with `path:line`) for the PR body and the report so the user can decide.
-   - **`fix-first`:** Fix the reviewer's exact `MUST_FIX` list plus any sensible `SHOULD_FIX` items — yourself, or through a **new** implementer when every task is delegated — commit the fix as its own commit, then review again.
+   - **`fix-first`:** Fix the reviewer's exact `MUST_FIX` list plus any sensible `SHOULD_FIX` items — yourself, or through a **new** implementer when every task is delegated — commit the fix as its own commit, then review again. On a `standard` ticket whose fix changes behaviour, verify again first (the verify step above, same limits); the PR body names the commit verify last ran on.
    - **`fix-first` on a risk path:** when the diff touches a risk path of the profile's `## Review` (`git diff --name-only origin/<default-branch>...HEAD` against that list), have the `MUST_FIX` list confirmed first, in another fresh context: `change-reviewer` again, effort `high`, given only `worktree_path`, `main_repo_path`, the diff scope and the `MUST_FIX` lines, to confirm or reject each. Fix the confirmed ones as above. A rejected one goes to the PR body and the report as `SHOULD_FIX`, with both reasons; when all are rejected, the verdict counts as `ship`.
    - **Circuit breaker:** If the **same `MUST_FIX` returns a second time**, or after **3 review rounds** without `ship`, **stop and escalate to the user** — that usually signals an ambiguous criterion or a wrong slice, not an implementation slip.
    - **`reject`:** Do not patch; return to **Section 3**, and say in the new plan what happens to the task commits already made (keep, revert or drop — nothing is pushed yet).
@@ -148,7 +148,7 @@ Task commits are local checkpoints (the PR is squash-merged by default), not a s
 
 Briefly report:
 - What changed and the ticket type used (with several issues: what changed for each)
-- Verification chain result, verify's result, reviewer verdict(s) (on risk paths: which `MUST_FIX` were confirmed or rejected), and PR CI status
+- Verification chain result, verify's report (with its evidence paths), reviewer verdict(s) (on risk paths: which `MUST_FIX` were confirmed or rejected), and PR CI status
 - Commit SHAs, `worktree_path`, and PR link (or spike comment link + local spike branch)
 - Manual check still for the user: what verify could not do (if any)
 - **`SHOULD_FIX` items** left unaddressed on `ship` (each with `path:line` and a 1-line reason, so the user can decide)

@@ -2,14 +2,14 @@
 
 Every repo that uses the `ticket` skill has one lean file `.agents/workflow.md`, read the same way by Claude Code, Codex and Antigravity. Older setups keep it at `.claude/workflow.md`: the skills still read it there, and the `setup` skill moves it. The process lives in this plugin; project context, architecture rules, conventions and verification commands live once in **`AGENTS.md`** (with `CLAUDE.md` containing `@AGENTS.md`). Where the profile says something different from the plugin, the profile wins.
 
-**Do not copy rules from `AGENTS.md` into the profile.** Whoever implements (the main session by default, a delegated implementer otherwise) and the reviewer read `AGENTS.md` directly. Keep `## Implementer` and `## Reviewer` limited to deltas: test framework, fixtures, system boundaries, verification commands (or a pointer to `AGENTS.md`) and review-specific gotchas. The visual check command lives in `## Review`.
+**Do not copy rules from `AGENTS.md` into the profile.** Whoever implements (the main session by default, a delegated implementer otherwise) and the reviewer read `AGENTS.md` directly. Keep `## Implementer` and `## Reviewer` limited to deltas: test framework, fixtures, system boundaries, verification commands (or a pointer to `AGENTS.md`) and review-specific gotchas. How to run and drive the product lives in `## Verify`, the risk paths in `## Review`.
 
-Start the file with `<!-- profile_version: 2 -->` so the `ticket` and `setup` skills can detect outdated profiles. Track `.agents/workflow.md` in git when possible so new worktrees include it automatically (if kept in `.git/info/exclude`, subagents fall back to reading it from `main_repo_path`).
+Start the file with `<!-- profile_version: 3 -->` so the `ticket` and `setup` skills can detect outdated profiles. Track `.agents/workflow.md` in git when possible so new worktrees include it automatically (if kept in `.git/info/exclude`, subagents fall back to reading it from `main_repo_path`).
 
 Use these headings in this order. Leave a section out when the plugin default is right; say `none` or `off` where a default must be switched off.
 
 ```markdown
-<!-- profile_version: 2 -->
+<!-- profile_version: 3 -->
 # Workflow profile
 
 ## Repo
@@ -22,7 +22,7 @@ What the `ticket` skill reads in step 1 besides the issue and `AGENTS.md`: activ
 Plugin default: `on` whenever the issue's `## Open questions` contains any non-empty unchecked item (`- [ ] <text>`). Set `off` to disable, or add repo-specific rules here.
 
 ## Plan
-Extra plan items beyond the plugin's list (e.g. format version bumps, cross-repo impact), what the manual/device check means here, and where binding decisions live.
+Extra plan items beyond the plugin's list (e.g. format version bumps, cross-repo impact), what the manual check means here (what verify cannot do), and where binding decisions live.
 
 ## Branch and worktree
 Plugin defaults: detect `<default-branch>` from `origin/HEAD`, fetch `origin/<default-branch>`, and create an isolated worktree at `~/.worktrees/<repo>/ticket-<nr>-<short-name>` (or `spike-<nr>-<short-name>`), keeping the main checkout untouched; if already inside a linked worktree (e.g. Orca or Herdr), reuse it directly; only work in the current checkout with `--in-place`. Ticket worktrees stay until after merge. List only overrides here: explicit `<default-branch>`, custom worktree root, any post-creation bootstrap command (e.g. `pnpm install`, `git lfs pull`), or an opt-out if a repo cannot use worktrees.
@@ -35,14 +35,23 @@ Plugin defaults: detect `<default-branch>` from `origin/HEAD`, fetch `origin/<de
 The core paths decide the review's effort. The models apply to delegated tasks only: by default the main session implements. To keep every task with `implementer` subagents in this repo, say `Delegate every task.` here.
 
 ## Review
-Plugin default: one review of the whole ticket (`origin/<default-branch>...HEAD`) after its last task. List changes to the review loop here (e.g. when to escalate) and the optional scoped visual check:
-- Visual check command (if available), run **only** on tickets that change visible UI or rendering, limited to 1–2 targeted screenshots saved outside the worktree (e.g. `/tmp/grmlin-screenshots/…`) so they never pollute `git status`. Note the verified views and local path in the PR body.
+Plugin default: one review of the whole ticket (`origin/<default-branch>...HEAD`) after its last task and its verify step. List changes to the review loop here (e.g. when to escalate) and the risk paths:
+- Risk paths: one `<path or glob> — why` per line, for code where a wrong change does harm that is hard to undo (writes to a forge or another external service, deletes, sends input into other programs). When a ticket's diff touches one, a second fresh context confirms each `MUST_FIX` before it is fixed, and the pull request is merged only on the user's explicit OK for it at its head commit.
+
+## Verify
+How the `verify-change` skill runs the product to check a finished change end to end, before the review. If the repo has its own `verify` skill, name it here and nothing else: it wins. Otherwise:
+- Start: the command that starts the product with throwaway data (seed, fixture, temporary directory or container) — never real accounts or data.
+- Drive: how to use it — CLI commands, a dev server URL and the browser, a simulator, an API client — and the screenshot command, if there is one.
+- Main flows: the flows worth checking whenever a change touches them.
+- Off limits: what verify must never do here (e.g. send mail, write to production, call paid APIs).
+
+Plugin default without this section: verify runs only documented commands that change nothing outside throwaway data, and lists the rest as not verified.
 
 ## Design
 Only for repos with design tickets (`--design`): where the design canvas is (or which doc links it), the board format and the pages to take the style from, a board check command if there is one, where handoffs live (e.g. `docs/design/`) and where the decisions they change are recorded. Plugin default: sketch of the core model → the user picks → details for the chosen model → handoff; no reviewer on boards.
 
 ## Commit and PR
-Plugin defaults: **Conventional Commits** (`feat:`, `fix:`, `chore:`, `docs:`, `refactor:`, `test:`), branch → PR against `<default-branch>` → **squash merge** (only on explicit user instruction and green CI), manual/device checks as checkboxes in the PR test plan, `SHOULD_FIX` notes listed in the PR body. List only what differs (e.g. plain-English commit messages, draft PRs, team reviewers, no push/PR).
+Plugin defaults: **Conventional Commits** (`feat:`, `fix:`, `chore:`, `docs:`, `refactor:`, `test:`), branch → PR against `<default-branch>` → **squash merge** (only on explicit user instruction and green CI), the verify report and, as checkboxes, the manual checks verify could not do, `SHOULD_FIX` notes listed in the PR body. List only what differs (e.g. plain-English commit messages, draft PRs, team reviewers, no push/PR).
 
 ## Report
 Extra items for the final report.
@@ -57,7 +66,7 @@ Pointer to the verification chain in `AGENTS.md`, what tests must be backed by, 
 ## Minimal example (typical team / work repo)
 
 ```markdown
-<!-- profile_version: 2 -->
+<!-- profile_version: 3 -->
 # Workflow profile
 
 ## Repo
@@ -66,9 +75,6 @@ Pointer to the verification chain in `AGENTS.md`, what tests must be backed by, 
 ## Read first
 - `tasks/lessons.md` (if present)
 - Relevant files under `docs/adr/`
-
-## Plan
-- Manual check: verify the affected flow in the local dev server (or explicitly none).
 
 ## Branch and worktree
 - Bootstrap after creating a worktree: `pnpm install --frozen-lockfile`.
@@ -79,7 +85,13 @@ Pointer to the verification chain in `AGENTS.md`, what tests must be backed by, 
 - Opus `high`: auth, billing, migrations, shared contracts, state machines.
 
 ## Review
-- Visual check (UI changes only): capture 1–2 targeted Playwright screenshots of the affected view to `/tmp/grmlin-screenshots/` at desktop width, inspect them, and note the verified views in the PR description.
+- Risk paths: `src/billing/**` — charges customers; `db/migrations/**` — changes production data.
+
+## Verify
+- Start: `pnpm dev:seed` (a temporary database with seed data), then `pnpm dev` on `http://localhost:3000`.
+- Drive: the browser, signed in as the seed user `demo@example.com`; screenshots with `pnpm screenshot <url> <file>` at desktop width.
+- Main flows: sign-in, the dashboard, creating and editing a project.
+- Off limits: sending mail (the dev server only logs it), the payment provider.
 
 ## Commit and PR
 - Open PRs as draft when a colleague's review is needed before merge.

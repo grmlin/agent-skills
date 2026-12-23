@@ -30,11 +30,11 @@ Code read while implementing can prove the plan wrong: the entry point is elsewh
 - **`design`:** the rules of the skill `design` ("Building boards and writing the handoff"); load it first. No TDD, no code test suites.
 - **`decision`:** docs, ADR or spec work only. Verify every cited number, file path and rule against the actual repo or data (state counting bases); skip code tests unless docs checks apply.
 
-## Testing and visual check
+## Testing
 
 Where the plan names TDD seams, work test-first there with the skill `tdd`. For a bug, flaky test or slowdown, use the skill `diagnose` first: a red feedback loop before any fix. Fake only the system boundaries the profile names — otherwise those listed in `tdd` (clock, randomness, file system, network, processes, OS APIs) — never the repo's own types.
 
-**Visual check** (only when the plan asks for it on a UI or rendering task): take 1–2 targeted screenshots with the command from the profile's `## Review` (a delegated task gets it in its assignment), save them **outside the worktree** (e.g. under `/tmp/grmlin-screenshots/…`, where they cannot pollute `git status`), look at them yourself, and list their paths under `VERIFIED`.
+Trying the finished change in the running product, screenshots included, is not part of a task: the ticket skill runs the skill `verify-change` once after the last task.
 
 ## Style
 

@@ -1,6 +1,6 @@
 ---
 name: change-reviewer
-description: Review a diff against acceptance criteria with fresh eyes and return a verdict (ship, fix-first, reject). Use only when commissioned to review in a fresh context by the ticket or review-pr skill — never to review your own work in the session that wrote it.
+description: Review a diff against acceptance criteria with fresh eyes and return a verdict (ship, fix-first, reject), or confirm the MUST_FIX findings of another review. Use only when commissioned to review in a fresh context by the ticket or review-pr skill — never to review your own work in the session that wrote it.
 ---
 
 # Reviewing a change
@@ -30,6 +30,14 @@ Read `AGENTS.md` (fallback `CLAUDE.md`) and the `## Reviewer` section of the pro
   - `decision`: consistency with `AGENTS.md`, ADRs and design docs, verified numbers with counting bases, missing edge cases.
 - **Scope creep:** changes no criterion asks for — unrelated refactoring, reformatting of untouched lines, unrequested dependencies, "while at it" fixes.
 - **Project rules** from `AGENTS.md` and the profile, and no contradiction with binding decisions.
+
+## Confirming findings
+
+An assignment may instead give you the `MUST_FIX` lines of an earlier review of a change that touches a risk path. Then judge each line on its own against the code in `worktree_path`: is the problem real, and does it really block? Read the cited `path:line` with its surroundings and run what proves or disproves it. Do not look for new problems. Answer only with this block:
+
+```
+CONFIRM: <MUST_FIX line → confirmed | rejected — path:line, reason; one per line>
+```
 
 ## Verdict
 

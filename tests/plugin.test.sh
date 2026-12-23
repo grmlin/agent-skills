@@ -59,6 +59,16 @@ done
 hits=$(grep -rn -e '\$ARGUMENTS' -e 'CLAUDE_PLUGIN_ROOT' -e 'Skill tool' skills agents)
 is "no \$ARGUMENTS, CLAUDE_PLUGIN_ROOT or Skill tool in skills and agents" "$hits" ""
 
+# --- the profile format --------------------------------------------------------
+# Every text that names the profile version names the one docs/workflow-profile.md
+# defines, so setup and ticket detect old profiles by the same number.
+versions_in() { grep -o 'profile_version: [0-9]*' "$@" | sed 's/.*: //' | sort -u | tr '\n' ' '; }
+profile_version=$(versions_in docs/workflow-profile.md)
+is "the profile format names one version" "$(printf '%s' "$profile_version" | wc -w | tr -d ' ')" "1"
+for f in skills/setup/SKILL.md skills/ticket/SKILL.md .agents/workflow.md; do
+  is "$f names the current profile version" "$(versions_in "$f")" "$profile_version"
+done
+
 # --- agents ------------------------------------------------------------------
 for f in agents/*.md; do
   a=$(basename "$f" .md)

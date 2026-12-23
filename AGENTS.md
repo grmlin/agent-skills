@@ -1,6 +1,6 @@
 # agent-skills
 
-The `grmlin` plugin for Claude Code, Codex and Antigravity: a GitHub-issue-driven workflow (the skills `ticket`, `issue`, `setup`, `review-pr`, and `rex-ticket` to start a ticket in a Rex window), its other skills and subagents, the `ticket` script and its Rex actions. Users install it from GitHub, so a change reaches them only after the version bump, the push and each harness's update (README).
+The `grmlin` plugin for Claude Code, Codex and Antigravity: a GitHub-issue-driven workflow (the skills `ticket`, `issue`, `setup`, `review-pr`, and `rex-ticket` to start a ticket in a Rex window), its other skills (among them `verify-change`, which tries a finished change in the running product) and subagents, the `ticket` script and its Rex actions. Users install it from GitHub, so a change reaches them only after the version bump, the push and each harness's update (README).
 
 ## Layout
 

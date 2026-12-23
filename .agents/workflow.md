@@ -26,7 +26,7 @@
 - Start: throwaway repositories as `tests/ticket.test.sh` builds them (a bare `origin` and a clone in a temporary directory). A local branch with `git config branch.<branch>.grmlinIssues` stands in for a ticket without asking GitHub.
 - Drive:
   - The worktree's `scripts/ticket` in those repositories.
-  - Rex actions in file form with the bare system `PATH`: `env PATH=/usr/bin:/bin:/usr/sbin:/sbin rex do <worktree_path>/rex/tickets.lua --action <name> … dry=true`. A real window only with the agent `sh`, closed afterwards by its full window ID.
+  - Rex actions in file form, on the worktree's script: `rex do <worktree_path>/rex/tickets.lua --action <name> … dir=<throwaway repository> ticket=<worktree_path>/scripts/ticket dry=true`; without `dir=` they work on the focused terminal's repository, without `ticket=` they run the installed `ticket`. A real window only with the agent `sh`, closed afterwards by its full window ID. The actions take the `PATH` of the login shell either way, so this does not reproduce the palette, which stays a manual check.
   - Skill and agent texts: `claude -p --plugin-dir <worktree_path>` in a throwaway directory, asked which grmlin skills and agents it sees and how a changed one describes itself; never let it run a skill.
 - Main flows: start, resume and remove a ticket; a ticket of several issues; the Rex start action.
 - Off limits: GitHub writes on real repositories (issues, comments, pushes, pull requests); registered Rex actions (`rex do <name>` shows dialogs in the user's app and waits); `rex window close` with a bare number, which is a tab position; `ticket rm` outside throwaway repositories; installing or updating the plugin.

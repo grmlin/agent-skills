@@ -1,8 +1,7 @@
 ---
 name: review-pr
-description: Read-only code review of an existing GitHub PR in a fresh context (for colleagues' PRs or manual PRs)
+description: Read-only code review of an existing GitHub PR in a fresh context (for colleagues' PRs or manual PRs). Use when the user asks to review a pull request by number or link; PRs the ticket skill opened were reviewed already.
 argument-hint: "<pr-number>"
-disable-model-invocation: true
 ---
 
 # review-pr

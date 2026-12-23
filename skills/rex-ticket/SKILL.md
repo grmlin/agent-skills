@@ -1,8 +1,7 @@
 ---
 name: rex-ticket
-description: Start a ticket in a new Rex window with a coding agent in its worktree, the window the Rex action "Ticket: Start…" opens, without its palette dialog
+description: "Start a ticket in a new Rex window with a coding agent in its worktree, the window the Rex action \"Ticket: Start…\" opens, without its palette dialog. Use when the user, in a Rex terminal, wants a ticket started in a window of its own instead of in this session."
 argument-hint: "<issue-number>... [--spike] [--agent claude|codex|agy] [prompt…]"
-disable-model-invocation: true
 ---
 
 # rex-ticket

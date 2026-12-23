@@ -1,8 +1,7 @@
 ---
 name: issue
-description: Draft and create a well-structured GitHub issue grounded in code or data evidence
+description: Draft and create a well-structured GitHub issue grounded in code or data evidence. Use when the user wants a bug, feature or task written up as a GitHub issue; it shows the draft before creating it.
 argument-hint: "[short idea or problem description]"
-disable-model-invocation: true
 ---
 
 # issue

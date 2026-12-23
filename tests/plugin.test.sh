@@ -18,7 +18,7 @@ fail() {
 is() { if [ "$2" = "$3" ]; then ok "$1"; else fail "$1" "expected: $3 | got: $2"; fi; }
 
 # Skills the user starts; every other skill may be picked by the model itself.
-user_invoked="issue review-pr rex-ticket setup ticket"
+user_invoked="setup"
 
 version_of() { sed -n 's/^ *"version": *"\([^"]*\)".*/\1/p' "$1" 2>/dev/null; }
 frontmatter() { awk 'NR == 1 && $0 != "---" { exit } NR > 1 && $0 == "---" { exit } NR > 1' "$1"; }
@@ -45,7 +45,13 @@ for d in skills/*/; do
       is "$s: only the user invokes it (Codex)" \
         "$(sed -n 's/^ *allow_implicit_invocation: *//p' "$d/agents/openai.yaml" 2>/dev/null)" "false"
       ;;
-    *) is "$s: the model may invoke it" "$(field "$f" disable-model-invocation)" "" ;;
+    *)
+      is "$s: the model may invoke it (Claude Code, agy)" "$(field "$f" disable-model-invocation)" ""
+      if [ -f "$d/agents/openai.yaml" ]; then
+        is "$s: the model may invoke it (Codex)" \
+          "$(sed -n 's/^ *allow_implicit_invocation: *//p' "$d/agents/openai.yaml")" "true"
+      fi
+      ;;
   esac
 done
 

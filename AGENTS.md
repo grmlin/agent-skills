@@ -4,7 +4,7 @@ The `grmlin` plugin for Claude Code, Codex and Antigravity: a GitHub-issue-drive
 
 ## Layout
 
-- `skills/` — every skill, listed in `.claude-plugin/plugin.json` (Codex reads it too; Antigravity finds them itself). The user-invoked ones carry `disable-model-invocation: true` and `agents/openai.yaml` for Codex.
+- `skills/` — every skill, listed in `.claude-plugin/plugin.json` (Codex reads it too; Antigravity finds them itself). The model may invoke every skill but `setup`, which carries `disable-model-invocation: true` (Codex: `allow_implicit_invocation: false` in its `agents/openai.yaml`); so a skill's `description` says when to use it.
 - `agents/` — the Claude Code subagents `implementer` and `change-reviewer`, each loading its skill; hidden in Antigravity.
 - `.claude-plugin/`, `.antigravity-plugin/` — the manifests.
 - `scripts/ticket` — worktree per issue in plain `git`, `gh` and `sh`; `/grmlin:ticket` calls it too.

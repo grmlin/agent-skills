@@ -2,4 +2,4 @@ interface:
   display_name: "Ticket"
   short_description: "Plan, implement and review a GitHub issue"
 policy:
-  allow_implicit_invocation: false
+  allow_implicit_invocation: true

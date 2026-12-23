@@ -1,0 +1,5 @@
+interface:
+  display_name: "Verify Change"
+  short_description: "Try a finished change end to end in the running product"
+policy:
+  allow_implicit_invocation: true

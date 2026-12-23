@@ -2,7 +2,7 @@
 
 Personal plugin `grmlin` for **Claude Code, Codex and Antigravity (`agy`)**: a GitHub-issue-driven workflow with a review in a fresh context, setup/migration tooling, and engineering skills. One repository serves all three; works across solo projects and team repos.
 
-Every part is a skill. Claude Code and Codex prefix plugin skills (`grmlin:ticket`), Antigravity does not (`ticket`). The first five are started by you only, never picked by the model on its own:
+Every part is a skill. Claude Code and Codex prefix plugin skills (`grmlin:ticket`), Antigravity does not (`ticket`). Each one is started by you, or picked by the model on its own when your request fits its description, except `setup`, which only you start:
 
 | Skill | Start it with | Use |
 | --- | --- | --- |

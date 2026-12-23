@@ -1,8 +1,7 @@
 ---
 name: ticket
-description: Plan a GitHub issue, implement it task by task in a worktree, have the result reviewed in a fresh context, and open a PR
+description: Plan a GitHub issue, implement it task by task in a worktree, have the result reviewed in a fresh context, and open a PR. Use when the user wants one or more GitHub issues worked on, given by number; it stops for approval after the plan unless --go is given.
 argument-hint: "<issue-number>... [--go] [--spike | --decision | --design] [--delegate] [--in-place] [notes…]"
-disable-model-invocation: true
 ---
 
 # ticket

@@ -2,4 +2,4 @@ interface:
   display_name: "Issue"
   short_description: "Draft an evidence-based GitHub issue"
 policy:
-  allow_implicit_invocation: false
+  allow_implicit_invocation: true

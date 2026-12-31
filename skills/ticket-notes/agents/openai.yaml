@@ -1,0 +1,5 @@
+interface:
+  display_name: "Ticket Notes"
+  short_description: "Leave the plan, questions and things to try on the ticket and PR"
+policy:
+  allow_implicit_invocation: true

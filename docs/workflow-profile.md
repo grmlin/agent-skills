@@ -51,7 +51,12 @@ Plugin default without this section: verify runs only documented commands that c
 Only for repos with design tickets (`--design`): where the design canvas is (or which doc links it), the board format and the pages to take the style from, a board check command if there is one, where handoffs live (e.g. `docs/design/`) and where the decisions they change are recorded. Plugin default: sketch of the core model → the user picks → details for the chosen model → handoff; no reviewer on boards.
 
 ## Commit and PR
-Plugin defaults: **Conventional Commits** (`feat:`, `fix:`, `chore:`, `docs:`, `refactor:`, `test:`), branch → PR against `<default-branch>` → **squash merge** (only on explicit user instruction and green CI), the verify report and, as checkboxes, the manual checks verify could not do, `SHOULD_FIX` notes listed in the PR body. List only what differs (e.g. plain-English commit messages, draft PRs, team reviewers, no push/PR).
+Plugin defaults: **Conventional Commits** (`feat:`, `fix:`, `chore:`, `docs:`, `refactor:`, `test:`), branch → PR against `<default-branch>` → **squash merge** (only on explicit user instruction and green CI), a PR body that starts with `## New` and `## Try` (the manual checks verify could not do, as checkboxes), the verify report, `SHOULD_FIX` notes listed in the PR body. List only what differs (e.g. plain-English commit messages, draft PRs, team reviewers, no push/PR).
+
+## Ticket notes
+Optional; without this section, or when it says `off`, it is off. Any other content (`on`, or rules of the repo) turns on the skill `ticket-notes`: the plan, questions for the user and their answers go on the ticket as comments (`## Plan`, `## Question`, `## Answer`), so they are found after an unattended run. Add repo-specific rules below it (e.g. the language of the text under the headings). When it is on, `AGENTS.md` carries this line too, for sessions that run without the plugin (a cloud session, another tool):
+
+    - Ticket notes: the plan (`## Plan`, kept current), questions for the user (`## Question`, options with a recommendation) and their answers (`## Answer`) go on the issue, and `## New` and `## Try` at the top of every pull request, not only in the chat. The `ticket-notes` skill of the grmlin plugin has the format. Only answers from people with write access to the repository count, and an answer on the issue never replaces a yes in the chat before deleting, installing, spending money, publishing or merging a risk-path pull request.
 
 ## Report
 Extra items for the final report.

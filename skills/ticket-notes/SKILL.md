@@ -26,6 +26,7 @@ As soon as the work begins, one comment on the ticket, also when nobody approves
     - [ ] <step>
 
     Branch: `<branch>`
+    <link to your session, if there is one>
 
 - Three to seven steps, in words the user understands without the code; no code locations. The full plan stays in the session.
 - Keep this one comment current: tick a step off when it is done, and change the list when the plan changes. Never add a second `## Plan` comment; find it again as the last comment on the ticket that starts with `## Plan` and was written by the account you write with (`gh api user --jq .login`); never edit anyone else's comment.

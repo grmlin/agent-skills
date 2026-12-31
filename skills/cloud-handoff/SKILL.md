@@ -15,16 +15,17 @@ The tasks are implemented in a Claude Code cloud session, which runs while this 
   - End with the task notes of every task, then `BRANCH`, `COMMITS`, `CHAIN`, the verify report and `PROBLEMS`.
 
   Save the task text as `/tmp/grmlin-cloud/<repo>-<nr>/task.md`.
-- **Start it** from `worktree_path` with `claude -n "<repo>#<nr>" --cloud "$(cat <task file>)"`, the description right after `--cloud`. It needs a terminal; from a tool without one, run it under `script` with a time limit (macOS and BSD: `script -q <log> claude …`, util-linux: `script -q -c '<command>' <log>`). It prints the session's URL and returns. Then:
+- **Start it** from `worktree_path`. Write the command into `/tmp/grmlin-cloud/<repo>-<nr>/start.sh`: `claude -n "<repo>#<nr>" --cloud "$(cat /tmp/grmlin-cloud/<repo>-<nr>/task.md)"`, the description right after `--cloud`. It needs a terminal; from a tool without one, run it under `script` (macOS and BSD: `script -q <log> sh <start.sh>`; util-linux: `script -q -c 'sh <start.sh>' <log>`), within the tool's own time limit (macOS has no `timeout`). It prints the session's URL and returns within a minute. Then:
   1. Keep the session id with the branch: `git config branch.<branch>.grmlinCloud <session id>`.
   2. With ticket notes, say in the `## Plan` comment that the work runs in the cloud.
   3. Give the user the URL and stop.
 - **Coming back** (the ticket resumed, and its branch has `grmlinCloud`):
   1. Run `git fetch origin`.
-  2. Find the cloud's branch: the one under `refs/remotes/origin/claude/` whose commits since `origin/<default-branch>` carry the trailer (`git log --grep='^Grmlin-Ticket: <nr>$'`, anchored, so that #2 does not match #23). Several: take the newest and name the others in the report. None: read the session through the harness's remote session tools; if it has ended, relay its report (a task that stopped before its first commit pushes nothing), else say it still runs, with its URL. Then stop.
-  3. Take it over in `worktree_path` with `git merge --ff-only origin/<that branch>`. If that fails, stop and ask.
-  4. Read the cloud's report where the harness can read the session (Claude Code's remote session tools), else go by its commits. Its task notes count like your own (the `ticket` skill's Section 5, step 1): a task that is not `done` is not committed; say what is missing and ask the user before you go on.
-  5. Drop `grmlinCloud` with `git config --unset`.
-  6. Go on with the `ticket` skill's Section 5 from step 2. Verify runs here as usual, the review follows, then Section 6, with this ticket branch as the PR's head. The PR body also carries the cloud's report, and the final report names the `claude/…` branch so the user can delete it.
+  2. Where the harness can read the session (Claude Code's remote session tools): if it is still working, say so with its URL and stop; take nothing over before it has ended.
+  3. Find the cloud's branch: the one under `refs/remotes/origin/claude/` whose commits since `origin/<default-branch>` carry the trailer (`git log --grep='^Grmlin-Ticket: <nr>$'`, anchored, so that #2 does not match #23). Several: take the newest and name the others in the report. None, and the session has ended: relay its report (a task that stopped before its first commit pushes nothing), then, with the user's yes, drop `grmlinCloud` and hand off again or implement here (the `ticket` skill's Section 5, step 1). Otherwise stop.
+  4. Take it over in `worktree_path` with `git merge --ff-only origin/<that branch>`. If that fails, stop and ask.
+  5. Read the cloud's report where the harness can read the session (Claude Code's remote session tools), else go by its commits. Its task notes count like your own (the `ticket` skill's Section 5, step 1): a task that is not `done` is not committed; say what is missing and ask the user before you go on.
+  6. Drop `grmlinCloud` with `git config --unset`.
+  7. Go on with the `ticket` skill's Section 5 from step 2. Verify runs here as usual, the review follows, then Section 6, with this ticket branch as the PR's head. The PR body also carries the cloud's report, and the final report names the `claude/…` branch so the user can delete it.
 
 The profile's `## Cloud` (`.agents/workflow.md`, fallback `.claude/workflow.md`) says which tickets may go to the cloud and what the cloud environment lacks or installs; it wins over this file.

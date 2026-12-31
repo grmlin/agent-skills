@@ -11,7 +11,7 @@ This applies when the profile (`.agents/workflow.md`, fallback `.claude/workflow
 
 **Only the session that talks to the user writes to the ticket.** A subagent never does: it puts its questions in its report.
 
-**On GitHub:** a new comment with `gh issue comment <nr> --body-file <file>`. Reading the comments, and editing one, with `gh api --paginate repos/<owner>/<repo>/issues/<nr>/comments` (without `--paginate` only the first 30) and `gh api -X PATCH repos/<owner>/<repo>/issues/comments/<id> -F body=@<file>`; `gh api` also works where `gh issue` is not allowed. With a central issue repository (`git config grmlin.issues`), the ticket lives there. Other trackers: the same blocks as comments on the ticket, and in the description of the merge request.
+**On GitHub:** a new comment with `gh issue comment <nr> --body-file <file>`. Reading the comments, and editing one, with `gh api --paginate repos/<owner>/<repo>/issues/<nr>/comments` (without `--paginate` only the first 30) and `gh api -X PATCH repos/<owner>/<repo>/issues/comments/<id> -F body=@<file>`; `gh api` also works where `gh issue` is not allowed. With a central issue repository (`${GRMLIN_ISSUES:-$(git config --get grmlin.issues)}`), the ticket lives there: `gh issue comment` then takes `-R <issues_repo>`, and `gh api` names that repository. Other trackers: the same blocks as comments on the ticket, and in the description of the merge request.
 
 **Pictures:** on GitHub, `--attach './<file>.png#<alt text>'` on `gh issue comment`, `gh pr create` or `gh pr edit`, with `![<alt text>](./<file>.png)` where it belongs in the body. Where nothing can be uploaded, describe the picture in the text and say that it is missing. Never give a local path instead: nobody can open it from elsewhere.
 

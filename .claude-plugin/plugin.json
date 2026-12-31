@@ -18,6 +18,7 @@
     "./skills/tdd",
     "./skills/diagnose",
     "./skills/change-reviewer",
-    "./skills/verify-change"
+    "./skills/verify-change",
+    "./skills/ticket-notes"
   ]
 }

@@ -38,10 +38,10 @@ Where the agent of that name is missing, the assignment tells the subagent to fo
 - **Where to work.** One worktree per ticket, never nested, never on `<default-branch>`:
   - A worktree for `ticket/<nr>-*` or `spike/<nr>-*` already exists: resume there.
   - You are already inside a linked worktree (started with `ticket <nr>`, by Orca or Herdr): use it. Unrelated uncommitted changes there: **stop and ask**.
-  - Whichever way you resume: a branch with `grmlinCloud` goes straight to the skill `cloud-handoff`, **Coming back**.
   - You are in the main checkout: work in a new worktree (Section 3) and leave the checkout as it is; with `--in-place`, block on its dirty files instead. Fetch `origin <default-branch>` first, so evidence and the worktree start from the current remote base.
 - **Ticket notes.** If the profile has a `## Ticket notes` section that is not `off`, load the skill `ticket-notes` now: in this run the plan, the open questions and their answers go on the issue as well (Sections 2, 3 and 5), written by this session only.
 - **Where the issues live.** `${GRMLIN_ISSUES:-$(git config --get grmlin.issues)}` names a central issue repository (`owner/name`), if the team has one. Then every `gh issue` command of this ticket (here and in the skills it loads) takes `-R <issues_repo>`, and the issue is written `<issues_repo>#<nr>` wherever this repository refers to it (PR body, commits). Code, branch, worktree and PR stay in this repository; the script reads the same setting.
+- **Resuming a cloud handoff.** A branch with `grmlinCloud`, however you got here: do Section 1 up to its step 1 (the issue, its status, `AGENTS.md`), then the skill `cloud-handoff`, **Coming back**.
 
 ## 1. Read the ticket, determine the type, and gather evidence
 
@@ -107,7 +107,7 @@ Implement in this session by default: a subagent starts cold, reads the same fil
 
 → profile `## Models` (its core paths also decide the review's effort in Section 5, delegated or not)
 
-**Cloud (`--cloud`).** Claude Code only (elsewhere say so; implement here only if the user agrees). After the plan's approval, follow the skill `cloud-handoff`.
+**Cloud (`--cloud`).** Claude Code only (elsewhere say so; implement here only if the user agrees). After the plan's approval (`--go`: right after the plan), follow the skill `cloud-handoff`.
 
 **Each assignment stands on its own.** Always include `worktree_path` (where all file, git and test work happens), `main_repo_path` (to read a profile the repo keeps out of git), the ticket number and type, the one task, entry points as `path:line`, verifiable acceptance criteria, named TDD seams, and fixtures. Do not copy `AGENTS.md`, the profile's `## Implementer` or the rules of `implement`: the subagent reads them itself.
 

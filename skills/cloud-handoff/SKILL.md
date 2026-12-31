@@ -1,6 +1,6 @@
 ---
 name: cloud-handoff
-description: Hand the tasks of an approved ticket plan to a Claude Code cloud session and take its commits back for verify, review and the PR. Use when the ticket skill runs with --cloud, or resumes a ticket whose branch has branch.<branch>.grmlinCloud set; Claude Code only.
+description: Hand the tasks of an approved ticket plan to a Claude Code cloud session and take its commits back for verify, review and the PR. Use when the ticket skill runs with --cloud, or resumes a ticket whose branch has a grmlinCloud git config entry; Claude Code only.
 ---
 
 # cloud-handoff

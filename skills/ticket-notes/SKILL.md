@@ -69,4 +69,4 @@ At the top of the pull request's description:
     ## Try
     - [ ] <where (version, command, screen), what to do, what to watch for>
 
-One item per thing to try, only what the user has to judge themselves. Nothing to try: write `none`. The description ends with the link to your session, if there is one.
+One item per thing to try, only what the user has to judge themselves. Nothing to try: write `none`. The description ends with the link to your session, if there is one and it is not there already.

@@ -19,6 +19,7 @@
     "./skills/diagnose",
     "./skills/change-reviewer",
     "./skills/verify-change",
-    "./skills/ticket-notes"
+    "./skills/ticket-notes",
+    "./skills/cloud-handoff"
   ]
 }

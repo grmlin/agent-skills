@@ -1,7 +1,7 @@
 ---
 name: ticket
 description: Plan a GitHub issue, implement it task by task in a worktree, have the result reviewed in a fresh context, and open a PR. Use when the user wants one or more GitHub issues worked on, given by number; it stops for approval after the plan unless --go is given.
-argument-hint: "<issue-number>... [--go] [--spike | --decision | --design] [--delegate] [--in-place] [notes…]"
+argument-hint: "<issue-number>... [--go] [--spike | --decision | --design] [--delegate] [--cloud] [--in-place] [notes…]"
 ---
 
 # ticket
@@ -12,6 +12,7 @@ The user gave this skill an issue number (`<nr>`), or several (see **Several iss
 - `--decision` — ADR, RFC or spec-only ticket; no TDD or code verification chain, focus on evidence and consistency
 - `--design` — design ticket drawn on the repo's design canvas, in stages with the user's look as the gate (skill `design`); no app code, no TDD
 - `--delegate` — hand every task to an implementer subagent instead of implementing it in this session (Section 4)
+- `--cloud` — the tasks run in a Claude Code cloud session (Section 4)
 - `--in-place` — work in the current checkout instead of a dedicated git worktree (only when explicitly requested)
 
 Any other text that came with the number is the user's note for this run (a focus, a constraint, a hint): weigh it like a message from the user. It does not lift the approval stop in Section 3 (only `--go` does) or the review in Section 5.
@@ -105,11 +106,13 @@ Implement in this session by default: a subagent starts cold, reads the same fil
 
 → profile `## Models` (its core paths also decide the review's effort in Section 5, delegated or not)
 
+**Cloud handoff (`--cloud`).** Claude Code only (elsewhere say so, and implement here only if the user agrees). After the plan's approval, or resuming a branch with `branch.<branch>.grmlinCloud`, load the skill `cloud-handoff` and follow it.
+
 **Each assignment stands on its own.** Always include `worktree_path` (where all file, git and test work happens), `main_repo_path` (to read a profile the repo keeps out of git), the ticket number and type, the one task, entry points as `path:line`, verifiable acceptance criteria, named TDD seams, and fixtures. Do not copy `AGENTS.md`, the profile's `## Implementer` or the rules of `implement`: the subagent reads them itself.
 
 ## 5. Implement and commit per task, verify, review once at the end
 
-Task commits are local checkpoints (the PR is squash-merged by default), not a sign-off. **Nothing is pushed and no PR is opened before the review says `ship`.** With ticket notes, keep the `## Plan` comment current: tick off each step once done, change it when the plan changes, and when you stop or escalate, say there where it stands and what blocks it.
+With `--cloud` the tasks ran in the cloud: start at step 2. Task commits are local checkpoints (the PR is squash-merged by default), not a sign-off. **Nothing is pushed and no PR is opened before the review says `ship`.** With ticket notes, keep the `## Plan` comment current: tick off each step once done, change it when the plan changes, and when you stop or escalate, say there where it stands and what blocks it.
 
 1. **Implement and commit, one task after another.** For the tasks you implement yourself, load the skill `implement` before the first one and follow it; the profile's `## Implementer` applies to you there. For each task:
    - Implement it inside `worktree_path` and close it with the skill's task notes block, all of it. The notes feed the PR body and the report, so write them even when nothing went wrong.

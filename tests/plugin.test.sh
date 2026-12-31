@@ -54,6 +54,9 @@ for d in skills/*/; do
   s=$(basename "$d")
   f=$d/SKILL.md
   is "$s: frontmatter name is the folder name" "$(field "$f" name)" "$s"
+  # Antigravity loads only the first 24000 bytes of a skill's body.
+  is "$s: body under 24000 bytes (agy loads no more)" \
+    "$(awk 'NR == 1 { next } !d && $0 == "---" { d = 1; next } d' "$f" | wc -c | awk '{ print ($1 <= 24000) ? "yes" : "no: " $1 }')" "yes"
   case " $user_invoked " in
     *" $s "*)
       is "$s: only the user invokes it (Claude Code, agy)" "$(field "$f" disable-model-invocation)" "true"

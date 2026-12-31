@@ -90,7 +90,9 @@ Pointer to the verification chain in `AGENTS.md`, what tests must be backed by, 
 - Opus `high`: auth, billing, migrations, shared contracts, state machines.
 
 ## Review
-- Risk paths: `src/billing/**` — charges customers; `db/migrations/**` — changes production data.
+- Risk paths:
+  - `src/billing/**` — charges customers.
+  - `db/migrations/**` — changes production data.
 
 ## Verify
 - Start: `pnpm dev:seed` (a temporary database with seed data), then `pnpm dev` on `http://localhost:3000`.

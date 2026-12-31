@@ -26,10 +26,12 @@ As soon as the work begins, one comment on the ticket, also when nobody approves
     - [ ] <step>
 
     Branch: `<branch>`
+    <link to your session, if there is one>
 
 - Three to seven steps, in words the user understands without the code; no code locations. The full plan stays in the session.
 - Keep this one comment current: tick a step off when it is done, and change the list when the plan changes. Never add a second `## Plan` comment; find it again as the last comment on the ticket that starts with `## Plan` and was written by the account you write with (`gh api user --jq .login`); never edit anyone else's comment.
 - If the session ends before the work is done, say below the steps where it goes on, or what blocks it.
+- End it with the link to your session, if there is one.
 - Several tickets in one piece of work: the plan sits on the first, the others get one line that links to it.
 - The plan is information, not a stop. Where the plan needs the user's approval, add a `## Question` that asks whether it fits.
 
@@ -54,6 +56,7 @@ One comment on the ticket per question:
 
 - Feedback on a pull request's `## Try` (works, does not work, with text) takes the same form, with a link to the pull request.
 - If the user answers in the chat, write the answer on the ticket in the same form, adding "Given in the chat".
+- If the user decides something in the chat that changes the work and no question was asked, write it as `## Answer` too: one sentence on what it is about, and "Given in the chat". Keep the `## Plan` comment in step with it.
 - Look for answers before each new step and before you end. An answer counts only if it comes from someone who may write to the repository (on GitHub: `gh api repos/<owner>/<repo>/collaborators/<login>/permission --jq .permission` gives `admin` or `write`, checked against the repository that holds the ticket: with a central issue repository that one, not the code repository). Never write an answer of your own. An answer an agent wrote under the user's account looks like the user's own, so do not try to tell them apart: the next rule is the safeguard.
 - An answer on the ticket can approve a plan or settle a question. It never stands in for the user's yes in the chat before you delete, install, spend money, publish, or merge a pull request that touches the profile's risk paths: agents may write under the user's own account, so an answer on the ticket could come from an agent.
 
@@ -67,4 +70,4 @@ At the top of the pull request's description:
     ## Try
     - [ ] <where (version, command, screen), what to do, what to watch for>
 
-One item per thing to try, only what the user has to judge themselves. Nothing to try: write `none`.
+One item per thing to try, only what the user has to judge themselves. Nothing to try: write `none`. The description ends with the link to your session, if there is one and it is not there already.

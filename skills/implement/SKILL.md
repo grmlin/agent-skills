@@ -34,7 +34,7 @@ Code read while implementing can prove the plan wrong: the entry point is elsewh
 
 Where the plan names TDD seams, work test-first there with the skill `tdd`. For a bug, flaky test or slowdown, use the skill `diagnose` first: a red feedback loop before any fix. Fake only the system boundaries the profile names — otherwise those listed in `tdd` (clock, randomness, file system, network, processes, OS APIs) — never the repo's own types.
 
-Trying the finished change in the running product, screenshots included, is not part of a task: the ticket skill runs the skill `verify-change` once after the last task.
+Trying the finished change in the running product, screenshots included, is not part of a task: the ticket skill runs the skill `verify-change` after the last task.
 
 ## Style
 

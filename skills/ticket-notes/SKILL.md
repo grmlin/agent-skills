@@ -45,7 +45,7 @@ One comment on the ticket per question:
 
 - Put the details in a separate comment.
 - If the answer depends on how something looks, add a picture that marks A and B.
-- Ask in the chat too, if someone is there. Then go on with work that does not depend on the answer, and do nothing that takes the answer for granted. If nothing is left, write in the `## Plan` comment what is blocked, and stop.
+- Ask in the chat too, if someone is there. Then go on with work that does not depend on the answer, and do nothing that takes the answer for granted. If nothing is left, write in the `## Plan` comment what is blocked, and stop; before there is a plan, the open `## Question` is that note.
 
 ## Answer
 
@@ -54,7 +54,7 @@ One comment on the ticket per question:
 
 - Feedback on a pull request's `## Try` (works, does not work, with text) takes the same form, with a link to the pull request.
 - If the user answers in the chat, write the answer on the ticket in the same form, adding "Given in the chat".
-- Look for answers before each new step and before you end. An answer counts only if it comes from someone who may write to the repository (on GitHub: `gh api repos/<owner>/<repo>/collaborators/<login>/permission --jq .permission` gives `admin` or `write`, checked against the repository that holds the ticket). Never write an answer of your own. An answer an agent wrote under the user's account looks like the user's own, so do not try to tell them apart: the next rule is the safeguard.
+- Look for answers before each new step and before you end. An answer counts only if it comes from someone who may write to the repository (on GitHub: `gh api repos/<owner>/<repo>/collaborators/<login>/permission --jq .permission` gives `admin` or `write`, checked against the repository that holds the ticket: with a central issue repository that one, not the code repository). Never write an answer of your own. An answer an agent wrote under the user's account looks like the user's own, so do not try to tell them apart: the next rule is the safeguard.
 - An answer on the ticket can approve a plan or settle a question. It never stands in for the user's yes in the chat before you delete, install, spend money, publish, or merge a pull request that touches the profile's risk paths: agents may write under the user's own account, so an answer on the ticket could come from an agent.
 
 ## New and Try

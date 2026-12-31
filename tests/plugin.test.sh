@@ -28,6 +28,21 @@ field() { frontmatter "$1" | sed -n "s/^$2: *//p"; }
 claude_version=$(version_of .claude-plugin/plugin.json)
 is "Claude and Antigravity manifests have the same version" "$(version_of .antigravity-plugin/plugin.json)" "$claude_version"
 
+# The plugin's description: top level of a plugin manifest (two spaces in), and
+# the plugin entry of the marketplace (six spaces in). Neither may be lost or drift.
+description_at() { sed -n "s/^$2\"description\": *\"\\(.*\\)\",*\$/\\1/p" "$1" 2>/dev/null; }
+claude_description=$(description_at .claude-plugin/plugin.json '  ')
+is "the Claude manifest has a description" "$([ -n "$claude_description" ] && echo yes || echo no)" "yes"
+is "the Antigravity manifest has the same description" "$(description_at .antigravity-plugin/plugin.json '  ')" "$claude_description"
+is "the marketplace entry has the same description" "$(description_at .claude-plugin/marketplace.json '      ')" "$claude_description"
+if command -v python3 >/dev/null 2>&1; then
+  for m in .claude-plugin/plugin.json .antigravity-plugin/plugin.json .claude-plugin/marketplace.json; do
+    is "$m is valid JSON" "$(python3 -m json.tool "$m" >/dev/null 2>&1 && echo yes || echo no)" "yes"
+  done
+else
+  printf 'skip  JSON validity (python3 not installed)\n'
+fi
+
 listed=$(sed -n 's|^ *"\./skills/\([^"]*\)",*$|\1|p' .claude-plugin/plugin.json | sort | tr '\n' ' ')
 present=$(for d in skills/*/; do basename "$d"; done | sort | tr '\n' ' ')
 is "the Claude manifest lists every skill folder" "$listed" "$present"

@@ -7,11 +7,12 @@ description: Hand the tasks of an approved ticket plan to a Claude Code cloud se
 
 The tasks are implemented in a Claude Code cloud session, which runs while this machine sleeps; the plan, verify, the review and the PR stay in this session. Its `claude/…` branch is only transport: this ticket branch takes over its commits.
 - **Only** for `standard` tickets, and only when the profile's `## Cloud` lets this ticket go there. Without that section, refuse and point to the `setup` skill. The ticket branch must not have commits of its own yet: the cloud starts from its last commit that is on GitHub.
-- **The task text** stands on its own, because the cloud session has neither this plugin nor `~/.claude` nor a working `gh`. It holds: the repository; the issue's goal and acceptance criteria verbatim; the plan's tasks, one commit each; the rules from `AGENTS.md` and the profile's `## Implementer` that the work needs; the verification chain; the profile's `## Verify` with the report block of the skill `verify-change`; what the profile's `## Cloud` says about the environment. It also holds these rules:
-  - Every commit message carries the trailer `Grmlin-Ticket: <nr>`.
+- **The task text** stands on its own, because the cloud session has neither this plugin nor `~/.claude` nor a working `gh`. It holds: the repository; the issue's goal and acceptance criteria verbatim; the plan's tasks, one commit each; the rules from `AGENTS.md` and the profile's `## Implementer` that the work needs; the verification chain; the profile's `## Verify` with the report block of the skill `verify-change`; the task notes block of the skill `implement`, copied in full; what the profile's `## Cloud` says about the environment. It also holds these rules:
+  - Close each task with the task notes block. Commit a task only on `STATUS: done` with the whole chain passing; on `blocked` or `partial`, stop there.
+  - Every commit message carries the trailer `Grmlin-Ticket: <nr>` (several issues: the first number).
   - No pull request, no `gh`, no GitHub API that writes, no other branch.
-  - Push the branch once the chain passes.
-  - End with a report: `BRANCH`, `COMMITS`, `CHAIN`, `DEVIATIONS`, `LEFT_OUT`, the verify report, `PROBLEMS`.
+  - Push the branch at the end, also when a task stopped.
+  - End with the task notes of every task, then `BRANCH`, `COMMITS`, `CHAIN`, the verify report and `PROBLEMS`.
 
   Save the task text as `/tmp/grmlin-cloud/<repo>-<nr>/task.md`.
 - **Start it** from `worktree_path` with `claude -n "<repo>#<nr>" --cloud "$(cat <task file>)"`, the description right after `--cloud`. It needs a terminal; from a tool without one, run it under `script` with a time limit (macOS and BSD: `script -q <log> claude …`, util-linux: `script -q -c '<command>' <log>`). It prints the session's URL and returns. Then:
@@ -20,9 +21,9 @@ The tasks are implemented in a Claude Code cloud session, which runs while this 
   3. Give the user the URL and stop.
 - **Coming back** (the ticket resumed, and its branch has `grmlinCloud`):
   1. Run `git fetch origin`.
-  2. Find the cloud's branch: the one under `refs/remotes/origin/claude/` whose commits since `origin/<default-branch>` carry `Grmlin-Ticket: <nr>` (`git log --grep`). None yet: say so, with the session's URL, and stop.
+  2. Find the cloud's branch: the one under `refs/remotes/origin/claude/` whose commits since `origin/<default-branch>` carry the trailer (`git log --grep='^Grmlin-Ticket: <nr>$'`, anchored, so that #2 does not match #23). Several: take the newest and name the others in the report. None: read the session through the harness's remote session tools; if it has ended, relay its report (a task that stopped before its first commit pushes nothing), else say it still runs, with its URL. Then stop.
   3. Take it over in `worktree_path` with `git merge --ff-only origin/<that branch>`. If that fails, stop and ask.
-  4. Read the cloud's report where the harness can read the session (Claude Code's remote session tools), else go by its commits.
+  4. Read the cloud's report where the harness can read the session (Claude Code's remote session tools), else go by its commits. Its task notes count like your own (the `ticket` skill's Section 5, step 1): a task that is not `done` is not committed; say what is missing and ask the user before you go on.
   5. Drop `grmlinCloud` with `git config --unset`.
   6. Go on with the `ticket` skill's Section 5 from step 2. Verify runs here as usual, the review follows, then Section 6, with this ticket branch as the PR's head. The PR body also carries the cloud's report, and the final report names the `claude/…` branch so the user can delete it.
 

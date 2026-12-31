@@ -1,7 +1,7 @@
 ---
 name: ticket
 description: Plan a GitHub issue, implement it task by task in a worktree, have the result reviewed in a fresh context, and open a PR. Use when the user wants one or more GitHub issues worked on, given by number; it stops for approval after the plan unless --go is given.
-argument-hint: "<issue-number>... [--go] [--spike | --decision | --design] [--delegate] [--in-place] [notes…]"
+argument-hint: "<issue-number>... [--go] [--spike | --decision | --design] [--delegate] [--cloud] [--in-place] [notes…]"
 ---
 
 # ticket
@@ -12,6 +12,7 @@ The user gave this skill an issue number (`<nr>`), or several (see **Several iss
 - `--decision` — ADR, RFC or spec-only ticket; no TDD or code verification chain, focus on evidence and consistency
 - `--design` — design ticket drawn on the repo's design canvas, in stages with the user's look as the gate (skill `design`); no app code, no TDD
 - `--delegate` — hand every task to an implementer subagent instead of implementing it in this session (Section 4)
+- `--cloud` — the tasks run in a Claude Code cloud session (Section 4)
 - `--in-place` — work in the current checkout instead of a dedicated git worktree (only when explicitly requested)
 
 Any other text that came with the number is the user's note for this run (a focus, a constraint, a hint): weigh it like a message from the user. It does not lift the approval stop in Section 3 (only `--go` does) or the review in Section 5.
@@ -33,13 +34,14 @@ Where the agent of that name is missing, the assignment tells the subagent to fo
 
 - `main_repo_path` is the main checkout, also when you start inside a linked worktree: `dirname "$(git rev-parse --path-format=absolute --git-common-dir)"`. `<default-branch>` is `origin/HEAD` (fallback `gh repo view`, or the profile's `## Branch and worktree`).
 - Read the profile from the repo root (fallback: the same path in `main_repo_path`, where a repo may keep it out of git). Without one, stop and suggest the `setup` skill. Where the profile differs from this file, the profile wins.
-- A profile below `<!-- profile_version: 3 -->` still works; say up front in one line what it lacks. v2: `Note: the profile is v2 — verify runs without ## Verify (documented commands only), and no risk paths are set. Run the setup skill when convenient.` v1, without a version line (a legacy `## Branch` stands in for `## Branch and worktree`): `Note: the profile is v1 — defaults apply (isolated worktrees under ~/.worktrees, open questions active when unchecked items exist, Conventional Commits unless overridden, verify without ## Verify). Run the setup skill when convenient.` A profile still at `.claude/workflow.md` gets one line too: the setup skill moves it to `.agents/workflow.md`.
+- A profile below `<!-- profile_version: 3 -->` still works; say up front in one line what it lacks. v2: `Note: the profile is v2 — verify runs without ## Verify (documented commands only), and no risk paths are set. Run the setup skill when convenient.` v1, without a version line (a legacy `## Branch` stands in for `## Branch and worktree`): `Note: the profile is v1 — plugin defaults apply, verify without ## Verify. Run the setup skill when convenient.` A profile still at `.claude/workflow.md` gets one line too: the setup skill moves it to `.agents/workflow.md`.
 - **Where to work.** One worktree per ticket, never nested, never on `<default-branch>`:
   - A worktree for `ticket/<nr>-*` or `spike/<nr>-*` already exists: resume there.
   - You are already inside a linked worktree (started with `ticket <nr>`, by Orca or Herdr): use it. Unrelated uncommitted changes there: **stop and ask**.
   - You are in the main checkout: work in a new worktree (Section 3) and leave the checkout as it is; with `--in-place`, block on its dirty files instead. Fetch `origin <default-branch>` first, so evidence and the worktree start from the current remote base.
 - **Ticket notes.** If the profile has a `## Ticket notes` section that is not `off`, load the skill `ticket-notes` now: in this run the plan, the open questions and their answers go on the issue as well (Sections 2, 3 and 5), written by this session only.
 - **Where the issues live.** `${GRMLIN_ISSUES:-$(git config --get grmlin.issues)}` names a central issue repository (`owner/name`), if the team has one. Then every `gh issue` command of this ticket (here and in the skills it loads) takes `-R <issues_repo>`, and the issue is written `<issues_repo>#<nr>` wherever this repository refers to it (PR body, commits). Code, branch, worktree and PR stay in this repository; the script reads the same setting.
+- **Resuming a cloud handoff.** A branch with `grmlinCloud`, however you got here: do Section 1 up to its step 1 (the issue, its status, `AGENTS.md`), then the skill `cloud-handoff`, **Coming back**.
 
 ## 1. Read the ticket, determine the type, and gather evidence
 
@@ -105,11 +107,13 @@ Implement in this session by default: a subagent starts cold, reads the same fil
 
 → profile `## Models` (its core paths also decide the review's effort in Section 5, delegated or not)
 
+**Cloud (`--cloud`).** Claude Code only (elsewhere say so; implement here only if the user agrees). After the plan's approval (`--go`: right after the plan), follow the skill `cloud-handoff`.
+
 **Each assignment stands on its own.** Always include `worktree_path` (where all file, git and test work happens), `main_repo_path` (to read a profile the repo keeps out of git), the ticket number and type, the one task, entry points as `path:line`, verifiable acceptance criteria, named TDD seams, and fixtures. Do not copy `AGENTS.md`, the profile's `## Implementer` or the rules of `implement`: the subagent reads them itself.
 
 ## 5. Implement and commit per task, verify, review once at the end
 
-Task commits are local checkpoints (the PR is squash-merged by default), not a sign-off. **Nothing is pushed and no PR is opened before the review says `ship`.** With ticket notes, keep the `## Plan` comment current: tick off each step once done, change it when the plan changes, and when you stop or escalate, say there where it stands and what blocks it.
+With `--cloud` the tasks ran in the cloud: start at step 2. Task commits are local checkpoints (the PR is squash-merged by default), not a sign-off. **Nothing is pushed and no PR is opened before the review says `ship`** (only `--cloud` pushes its own `claude/…` branch earlier). With ticket notes, keep the `## Plan` comment current: tick off each step once done, change it when the plan changes, and when you stop or escalate, say there where it stands and what blocks it.
 
 1. **Implement and commit, one task after another.** For the tasks you implement yourself, load the skill `implement` before the first one and follow it; the profile's `## Implementer` applies to you there. For each task:
    - Implement it inside `worktree_path` and close it with the skill's task notes block, all of it. The notes feed the PR body and the report, so write them even when nothing went wrong.

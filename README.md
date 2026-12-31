@@ -65,10 +65,10 @@ If the issue is on a GitHub project, the `ticket` skill moves it to the status t
 
 ## Why it is split this way
 
-- **Planning and implementing are one session** — whoever read the code and wrote the plan carries it out and can correct it on the way. A subagent would start cold, read the same files again and hand back a summary. Delegation stays possible where it pays: `--delegate`, bulk work, very long tickets.
+- **Planning and implementing are one session** — whoever read the code and wrote the plan carries it out and can correct it on the way. A subagent would start cold, read the same files again and hand back a summary. Delegation stays possible where it pays: `--delegate`, bulk work, very long tickets; and with `--cloud` a Claude Code cloud session implements an approved plan while your machine sleeps (`cloud-handoff`).
 - **Implementing and reviewing are separate** — the reviewer runs in a fresh context, does not know the reasoning behind the plan and so does not fall for it. No ticket skips this review.
 - **Verifying comes before reviewing** — on `standard` tickets, after the last task the session tries the change in the running product (`verify-change`) and fixes what that shows, so the review reads a change that has run, and only what verify cannot do is left to you as a manual check. The reviewer never sees verify's report.
-- **Reviewing and shipping are separate** — task commits are local checkpoints; nothing is pushed or opened as a PR before the reviewer says `ship`.
+- **Reviewing and shipping are separate** — task commits are local checkpoints; nothing is pushed or opened as a PR before the reviewer says `ship` (with `--cloud`, only the cloud's own `claude/…` branch, which the ticket branch then takes over).
 - **Risk paths get one extra safeguard, not more reviews** — for paths the profile lists (writes to a forge, deleting, input into other programs), a second fresh context confirms each `MUST_FIX` before it is fixed, and the PR is merged only on your OK for it at its head commit.
 
 ## Install and update

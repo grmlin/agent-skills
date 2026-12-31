@@ -113,7 +113,7 @@ Implement in this session by default: a subagent starts cold, reads the same fil
 
 ## 5. Implement and commit per task, verify, review once at the end
 
-With `--cloud` the tasks ran in the cloud: start at step 2. Task commits are local checkpoints (the PR is squash-merged by default), not a sign-off. **Nothing is pushed and no PR is opened before the review says `ship`.** With ticket notes, keep the `## Plan` comment current: tick off each step once done, change it when the plan changes, and when you stop or escalate, say there where it stands and what blocks it.
+With `--cloud` the tasks ran in the cloud: start at step 2. Task commits are local checkpoints (the PR is squash-merged by default), not a sign-off. **Nothing is pushed and no PR is opened before the review says `ship`** (only `--cloud` pushes its own `claude/…` branch earlier). With ticket notes, keep the `## Plan` comment current: tick off each step once done, change it when the plan changes, and when you stop or escalate, say there where it stands and what blocks it.
 
 1. **Implement and commit, one task after another.** For the tasks you implement yourself, load the skill `implement` before the first one and follow it; the profile's `## Implementer` applies to you there. For each task:
    - Implement it inside `worktree_path` and close it with the skill's task notes block, all of it. The notes feed the PR body and the report, so write them even when nothing went wrong.

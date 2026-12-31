@@ -16,7 +16,7 @@ The tasks are implemented in a Claude Code cloud session, which runs while this 
 
   Save the task text as `/tmp/grmlin-cloud/<repo>-<nr>/task.md`.
 - **Start it** from `worktree_path`. Write the command into `/tmp/grmlin-cloud/<repo>-<nr>/start.sh`: `claude -n "<repo>#<nr>" --cloud "$(cat /tmp/grmlin-cloud/<repo>-<nr>/task.md)"`, the description right after `--cloud`. It needs a terminal; from a tool without one, run it under `script` (macOS and BSD: `script -q <log> sh <start.sh>`; util-linux: `script -q -c 'sh <start.sh>' <log>`), within the tool's own time limit (macOS has no `timeout`). It prints the session's URL and returns within a minute. Then:
-  1. Keep the session id with the branch: `git config branch.<branch>.grmlinCloud <session id>`.
+  1. Keep the session id with the branch: `git config branch.<branch>.grmlinCloud <session id>`, the `session_…` part of the URL it printed.
   2. With ticket notes, say in the `## Plan` comment that the work runs in the cloud.
   3. Give the user the URL and stop.
 - **Coming back** (the ticket resumed, and its branch has `grmlinCloud`):

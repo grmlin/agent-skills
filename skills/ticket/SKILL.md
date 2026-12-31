@@ -38,6 +38,7 @@ Where the agent of that name is missing, the assignment tells the subagent to fo
   - A worktree for `ticket/<nr>-*` or `spike/<nr>-*` already exists: resume there.
   - You are already inside a linked worktree (started with `ticket <nr>`, by Orca or Herdr): use it. Unrelated uncommitted changes there: **stop and ask**.
   - You are in the main checkout: work in a new worktree (Section 3) and leave the checkout as it is; with `--in-place`, block on its dirty files instead. Fetch `origin <default-branch>` first, so evidence and the worktree start from the current remote base.
+- **Ticket notes.** If the profile has a `## Ticket notes` section that is not `off`, load the skill `ticket-notes` now: in this run the plan, the open questions and their answers go on the issue as well (Sections 2, 3 and 5), written by this session only.
 - **Where the issues live.** `${GRMLIN_ISSUES:-$(git config --get grmlin.issues)}` names a central issue repository (`owner/name`), if the team has one. Then every `gh issue` command of this ticket (here and in the skills it loads) takes `-R <issues_repo>`, and the issue is written `<issues_repo>#<nr>` wherever this repository refers to it (PR body, commits). Code, branch, worktree and PR stay in this repository; the script reads the same setting.
 
 ## 1. Read the ticket, determine the type, and gather evidence
@@ -62,8 +63,8 @@ If the issue is closed, missing, or blocked by an open issue, stop and say so.
 ## 2. Clear open questions — default on when items exist
 
 Unless the profile's `## Open questions` sets `off`: if the issue's `## Open questions` section contains a non-empty unchecked item (`- [ ] <text>`; ignore empty template `- [ ]` lines), or a genuine conflict with `AGENTS.md`, design docs, ADRs or contracts comes up:
-- Ask every open question **before planning** — also with `--go` — with an evidence-backed recommendation per question.
-- Record the answers in the issue (`- [x] Question? — Answer`, `gh issue edit <nr> --body-file …`) and update `## Acceptance criteria` in the same edit if an answer changes them.
+- Ask every open question **before planning** — also with `--go` — with an evidence-backed recommendation per question. With ticket notes, each one also goes on the issue as a `## Question`, and an `## Answer` there counts like an answer in the chat.
+- Record the answers in the issue (`- [x] Question? — Answer`, with ticket notes linking to the question; `gh issue edit <nr> --body-file …`) and update `## Acceptance criteria` in the same edit if an answer changes them.
 - Questions that come up while planning are handled the same way. If a question stays open, stop.
 
 ## 3. Worktree and plan
@@ -88,7 +89,9 @@ Then write the plan for the ticket type, verified inside `worktree_path`. Keep i
 
 → profile `## Plan`
 
-Then **stop and wait for approval** — unless `--go` was passed.
+With ticket notes, post the plan's short form as the `## Plan` comment now, also with `--go`; without `--go`, add a `## Question` whether it fits.
+
+Then **stop and wait for approval** — unless `--go` was passed. With ticket notes, an approving `## Answer` on the issue counts like an approval in the chat.
 
 ## 4. Delegation — the exception
 
@@ -106,7 +109,7 @@ Implement in this session by default: a subagent starts cold, reads the same fil
 
 ## 5. Implement and commit per task, verify, review once at the end
 
-Task commits are local checkpoints (the PR is squash-merged by default), not a sign-off. **Nothing is pushed and no PR is opened before the review says `ship`.**
+Task commits are local checkpoints (the PR is squash-merged by default), not a sign-off. **Nothing is pushed and no PR is opened before the review says `ship`.** With ticket notes, keep the `## Plan` comment current: tick off each step once done, change it when the plan changes, and when you stop or escalate, say there where it stands and what blocks it.
 
 1. **Implement and commit, one task after another.** For the tasks you implement yourself, load the skill `implement` before the first one and follow it; the profile's `## Implementer` applies to you there. For each task:
    - Implement it inside `worktree_path` and close it with the skill's task notes block, all of it. The notes feed the PR body and the report, so write them even when nothing went wrong.
@@ -116,7 +119,7 @@ Task commits are local checkpoints (the PR is squash-merged by default), not a s
    - **A delegated task** goes to an implementer subagent inside `worktree_path` instead; read its report and commit by the same rule. On `blocked` or `partial`, do not move on: finish the remainder yourself — or, when every task is delegated, send it to a **new** implementer — or escalate to the user if it needs a decision. One implementer at a time, and do not edit in the worktree yourself while it runs: diffs and build caches would collide.
 2. **Verify — `standard` tickets only.** After the last task is committed, load the skill `verify-change` and run it in this session, with `worktree_path`, `main_repo_path`, the ticket number, the acceptance criteria and what the plan says verify checks. `spike`, `decision` and `design` tickets skip this step.
    - **`FINDINGS`:** fix them like a task (the skill `implement`, a commit of their own), then verify again. The same finding a second time, or a third verify round that still has findings, stops the ticket: escalate to the user, as with the circuit breaker below.
-   - **`NOT_VERIFIED`:** these, with the plan's remaining manual check, are the manual check of the PR body.
+   - **`NOT_VERIFIED`:** these, with the plan's remaining manual check, are the PR body's `## Try`.
    - The verify report and its evidence paths go into the PR body and the report (Sections 6 and 7), **never** to the reviewer: it judges the diff on its own.
 3. **Review — one, always.** After verify (other ticket types: after the last task commit), have the change reviewed in a fresh context (Subagents, above): in Claude Code `grmlin:change-reviewer` with `model: opus`; in Codex and Antigravity the session's model. Effort `high` if the diff touches core paths, else `medium`. The diff scope is `origin/<default-branch>...HEAD`, against the **whole issue's** acceptance criteria (every issue's, with several). Pass **only** `worktree_path`, `main_repo_path`, the ticket type, the diff scope and the acceptance criteria (for a design handoff also `boards_path`) — **never** your reasoning for the plan. The reviewer runs the verification chain itself. You implemented this, so you are the wrong one to judge it: no ticket skips this review, however small.
 4. **Act on the verdict:**
@@ -132,7 +135,7 @@ Task commits are local checkpoints (the PR is squash-merged by default), not a s
 
 - **`standard`, `decision`, `design`:**
   - Commit messages and PR titles default to **Conventional Commits** (`feat:`, `fix:`, `chore:`, `docs:`, `refactor:`, `test:`) unless the profile's `## Commit and PR` says otherwise.
-  - Once the review says `ship`: push the branch and open a PR against `<default-branch>`. The PR body ends with `Closes #<nr>` (`Closes <issues_repo>#<nr>` with a central issue repository; with several issues one such line each, since GitHub closes only an issue its own keyword names) — or, when the plan names parts in other repositories, `Refs` instead, and the body names those parts: the issue stays open until the user closes it once every part is merged. The body holds: a concise summary, measurements/counts (with basis), what was verified, with verify's report (what was done and seen, with its `/tmp/grmlin-verify/…` evidence paths: `gh` cannot upload images), unaddressed `SHOULD_FIX` notes (with `path:line`), the **manual check as a checkbox list** holding only what verify could not do and the plan's remaining manual check (ticked on the PR before merge), and, when the diff touches risk paths, a line that names them.
+  - Once the review says `ship`: push the branch and open a PR against `<default-branch>`. The PR body ends with `Closes #<nr>` (`Closes <issues_repo>#<nr>` with a central issue repository; with several issues one such line each, since GitHub closes only an issue its own keyword names) — or, when the plan names parts in other repositories, `Refs` instead, and the body names those parts: the issue stays open until the user closes it once every part is merged. The body starts with `## New` (one to three sentences on what one can now do or see, a picture where there is something to see, known weaknesses in one sentence; nothing visible changed: say so) and `## Try` (the **manual check as a checkbox list**, holding only what verify could not do and the plan's remaining manual check, each with where, what to do and what to watch for; ticked on the PR before merge; nothing left: `none`), with or without ticket notes. Then: a concise summary, measurements/counts (with basis), what was verified, with verify's report (what was done and seen; screenshots attached with `gh pr create --attach './<file>.png#<alt text>'` and referenced as `![<alt text>](./<file>.png)`, other evidence as its `/tmp/grmlin-verify/…` path), unaddressed `SHOULD_FIX` notes (with `path:line`), and, when the diff touches risk paths, a line that names them.
   - If the issue is on a GitHub project, move it to the option that clearly means "in review", if there is one (as in Section 1). With parts in other repositories, leave it "in progress" and say in the report which parts are still open.
   - Check CI after opening the PR (`gh pr checks <pr> --watch` if workflows exist) and put the result in the report; a failing check is reported as such, never as success.
   - **Never merge on your own.** Squash-merge only when the user says so in that moment **and** CI is green. A pull request that touches risk paths needs the user's explicit OK for that pull request at its head commit: name the commit when you ask; a standing permission to merge green pull requests does not cover it, and a commit pushed after the OK needs a new one.

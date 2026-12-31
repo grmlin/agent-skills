@@ -53,6 +53,9 @@ Only for repos with design tickets (`--design`): where the design canvas is (or 
 ## Commit and PR
 Plugin defaults: **Conventional Commits** (`feat:`, `fix:`, `chore:`, `docs:`, `refactor:`, `test:`), branch → PR against `<default-branch>` → **squash merge** (only on explicit user instruction and green CI), a PR body that starts with `## New` and `## Try` (the manual checks verify could not do, as checkboxes), the verify report, `SHOULD_FIX` notes listed in the PR body. List only what differs (e.g. plain-English commit messages, draft PRs, team reviewers, no push/PR).
 
+## Cloud
+Optional; without this section `ticket --cloud` is refused. `--cloud` has the tasks of an approved plan implemented in a Claude Code cloud session (skill `cloud-handoff`), while verify, the review and the PR stay local. Say which tickets may go there (e.g. "standard tickets that need no device, simulator, local data or performance measurement") and what the cloud environment needs: the tools of the verification chain its setup script installs, entries in its network allowlist (e.g. `lfs.github.com` for LFS).
+
 ## Ticket notes
 Optional; without this section, or when it says `off`, it is off. Any other content (`on`, or rules of the repo) turns on the skill `ticket-notes`: the plan, questions for the user and their answers go on the ticket as comments (`## Plan`, `## Question`, `## Answer`), so they are found after an unattended run. Add repo-specific rules below it (e.g. the language of the text under the headings). When it is on, `AGENTS.md` carries this line too, for sessions that run without the plugin (a cloud session, another tool):
 

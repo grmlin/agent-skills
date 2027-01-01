@@ -1,6 +1,6 @@
 ---
 name: ticket-notes
-description: Put the plan, questions for the user, their answers and what to try on the ticket and its pull request, not only in the chat, so they are found after an unattended run. Use when the profile has a `## Ticket notes` section that is not off and you start work on a ticket, have a question for the user, get an answer in the chat, or open a pull request.
+description: Put the plan, questions for the user, their answers and what to try on the ticket and its pull request, not only in the chat, so they are found after an unattended run. Use when the profile has a `## Ticket notes` section that is not off, or AGENTS.md carries the Agent Reporting rule, and you start work on a ticket, have a question for the user, get an answer in the chat, or open a pull request.
 ---
 
 # ticket-notes
@@ -8,6 +8,8 @@ description: Put the plan, questions for the user, their answers and what to try
 Sessions may run while nobody reads the chat, at night or in the cloud. Afterwards the user, or a tool that collects what is open, reads the ticket and its pull request. So the blocks below go there. Their headings stay English in every repository, so a tool can find them; the text under them follows the project's language.
 
 This applies when the profile (`.agents/workflow.md`, fallback `.claude/workflow.md`) has a `## Ticket notes` section that does not say `off`; the section may add rules of its own. It applies with or without the `ticket` skill.
+
+**The Agent Reporting rule.** When `AGENTS.md` (fallback `CLAUDE.md`) holds a section between `<!-- agent-reporting 1 -->` and `<!-- /agent-reporting -->`, this skill applies too, also where the profile says `off`, and that section decides the form: headings, fields, how many plans and answers there are, and what may be changed. Follow it in place of the blocks below, also where the `ticket` or `cloud-handoff` skill names them. Everything else stays as here and in `ticket`: when a plan needs approval, the review, whose answer counts, that an answer never replaces a yes in the chat, and how pictures are attached.
 
 **Only the session that talks to the user writes to the ticket.** A subagent never does: it puts its questions in its report.
 

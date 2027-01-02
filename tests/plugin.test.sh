@@ -77,6 +77,35 @@ done
 hits=$(grep -rn -e '\$ARGUMENTS' -e 'CLAUDE_PLUGIN_ROOT' -e 'Skill tool' skills agents)
 is "no \$ARGUMENTS, CLAUDE_PLUGIN_ROOT or Skill tool in skills and agents" "$hits" ""
 
+# --- skills that load each other ------------------------------------------------
+# A part moved out of a skill is only as good as its pointer.
+named=$(grep -rhoE '[Ss]kills? `[a-z-]+`' skills agents | sed 's/.*`\(.*\)`/\1/' | sort -u)
+missing=$(for s in $named; do [ -d "skills/$s" ] || printf '%s ' "$s"; done)
+is "every skill that another one names exists" "$missing" ""
+for s in spike design delegate cloud-handoff review-findings ticket-notes implement verify-change; do
+  # The sentence that loads it, not just any mention.
+  is "ticket loads $s" "$(grep -qiE "(load|follow) [^.]*the skill \`$s\`" skills/ticket/SKILL.md && echo yes || echo no)" "yes"
+done
+
+# --- the Agent Reporting rule ---------------------------------------------------
+# Every text that recognises the rule does so by both markers and by no fixed
+# version, so that none of them misses a rule that another one follows. This
+# repository's own AGENTS.md is left out: there a rule carries its real version.
+opening='<!-- agent-reporting <version> -->'
+closing='<!-- /agent-reporting -->'
+for f in $(grep -rlE '<!-- /?agent-reporting' skills agents docs README.md); do
+  is "$f: recognises the rule by both markers" \
+    "$(grep -qF -e "$opening" "$f" && grep -qF -e "$closing" "$f" && echo yes || echo no)" "yes"
+  is "$f: expects no fixed version of the rule" "$(grep -cE '<!-- agent-reporting [0-9]' "$f")" "0"
+done
+for f in skills/ticket/SKILL.md skills/ticket-notes/SKILL.md skills/setup/SKILL.md docs/workflow-profile.md; do
+  is "$f: one marker or the older ones are not the rule" \
+    "$(grep -E '(alone|One of the two).*older `ticket-notes` markers' "$f" | grep -qE 'is not the rule|does not count' && echo yes || echo no)" "yes"
+done
+for f in skills/ticket/SKILL.md skills/ticket-notes/SKILL.md skills/setup/SKILL.md docs/workflow-profile.md README.md; do
+  is "$f: knows the rule's markers" "$(grep -qF -e "$opening" "$f" && echo yes || echo no)" "yes"
+done
+
 # --- the profile format --------------------------------------------------------
 # Every text that names the profile version names the one docs/workflow-profile.md
 # defines, so setup and ticket detect old profiles by the same number.

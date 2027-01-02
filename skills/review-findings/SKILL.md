@@ -19,6 +19,6 @@ You are in the `ticket` skill, Section 5, step 4. Its circuit breaker holds thro
 
 ## `reject`
 
-Do not patch; return to the `ticket` skill's **Section 3**, and say in the new plan what happens to the task commits already made (keep, revert or drop — nothing is pushed yet).
+Do not patch; return to the `ticket` skill's **Section 3**, and say in the new plan what happens to the task commits already made (keep, revert or drop — nothing is pushed yet). On a design ticket only the handoff is written again (skill `design`, stage 3).
 
 → profile `## Review`

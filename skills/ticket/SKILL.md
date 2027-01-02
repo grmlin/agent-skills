@@ -113,9 +113,9 @@ Task commits are local checkpoints (the PR is squash-merged by default), not a s
 
 1. **Implement and commit, one task after another.** For the tasks you implement yourself, load the skill `implement` before the first one and follow it; the profile's `## Implementer` applies to you there. For each task:
    - Implement it inside `worktree_path` and close it with the skill's task notes block, all of it. The notes feed the PR body and the report, so write them even when nothing went wrong.
-   - **Commit the task** inside `worktree_path` (one commit per logical task) when it is `STATUS: done`, its criteria are met and every command of the verification chain passed. `DEVIATIONS` do not block the commit: the final review covers them, and they are named in the PR body and the report.
+   - **Commit the task** inside `worktree_path` when it is `STATUS: done`, its criteria are met and every command of the verification chain passed. `DEVIATIONS` do not block the commit: the final review covers them, and they are named in the PR body and the report.
    - **A task you cannot finish** (`blocked` or `partial`): do not commit it and do not move on. Say what is missing and ask the user.
-   - **A delegated task** goes to an implementer subagent instead; you commit it by the same rule, and the skill `delegate` says what to do when it comes back `blocked` or `partial`.
+   - **A delegated task** goes to an implementer subagent; you commit it by the same rule. If it comes back `blocked` or `partial`: skill `delegate`.
 2. **Verify — `standard` tickets only.** After the last task is committed, load the skill `verify-change` and run it in this session, with `worktree_path`, `main_repo_path`, the ticket number, the acceptance criteria and what the plan says verify checks. `spike`, `decision` and `design` tickets skip this step.
    - **`FINDINGS`:** fix them like a task (the skill `implement`, a commit of their own), then verify again. The same finding a second time, or a third verify round that still has findings, stops the ticket: escalate to the user, as with the circuit breaker below.
    - The verify report and its evidence paths go into the PR body and the report (Sections 6 and 7), **never** to the reviewer: it judges the diff on its own.

@@ -89,10 +89,11 @@ done
 
 # --- the Agent Reporting rule ---------------------------------------------------
 # Every text that recognises the rule does so by both markers and by no fixed
-# version, so that none of them misses a rule that another one follows.
-opening='<!-- agent-reporting <n> -->'
+# version, so that none of them misses a rule that another one follows. This
+# repository's own AGENTS.md is left out: there a rule carries its real version.
+opening='<!-- agent-reporting <version> -->'
 closing='<!-- /agent-reporting -->'
-for f in $(grep -rlE '<!-- /?agent-reporting' skills agents docs README.md AGENTS.md); do
+for f in $(grep -rlE '<!-- /?agent-reporting' skills agents docs README.md); do
   is "$f: recognises the rule by both markers" \
     "$(grep -qF -e "$opening" "$f" && grep -qF -e "$closing" "$f" && echo yes || echo no)" "yes"
   is "$f: expects no fixed version of the rule" "$(grep -cE '<!-- agent-reporting [0-9]' "$f")" "0"

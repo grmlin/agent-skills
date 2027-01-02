@@ -1,0 +1,5 @@
+interface:
+  display_name: "Delegate"
+  short_description: "Hand a planned ticket task to an implementer subagent"
+policy:
+  allow_implicit_invocation: true

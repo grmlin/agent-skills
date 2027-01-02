@@ -12,13 +12,14 @@
 ## Models
 - Sonnet: README sync, manifest descriptions, test fixtures.
 - Opus `medium`: the other skills.
-- Opus `high` (core paths): `skills/ticket`, `skills/change-reviewer`, `skills/implement`, `agents/*`, the manifests, `scripts/ticket` (its `rm` deletes worktrees and branches).
+- Opus `high` (core paths): `skills/ticket` and its parts `skills/spike`, `skills/delegate`, `skills/review-findings`, `skills/change-reviewer`, `skills/implement`, `agents/*`, the manifests, `scripts/ticket` (its `rm` deletes worktrees and branches).
 
 ## Review
 - Risk paths:
   - `scripts/ticket` — `rm` deletes worktrees and branches.
   - `rex/tickets.lua` — opens and closes windows in the user's Rex app.
   - `skills/ticket/` — pushes branches, opens pull requests, merges.
+  - `skills/spike/`, `skills/delegate/`, `skills/review-findings/` — parts of it: a spike's forced removal, who commits, the confirmation on risk paths.
   - `skills/setup/` — pushes a branch and opens a pull request in other repositories.
   - `skills/rex-ticket/` — opens windows in the user's Rex app.
 

@@ -1,0 +1,5 @@
+interface:
+  display_name: "Review Findings"
+  short_description: "Act on a ticket review that does not say ship"
+policy:
+  allow_implicit_invocation: true

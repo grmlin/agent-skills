@@ -1,0 +1,5 @@
+interface:
+  display_name: "Spike"
+  short_description: "Measure or explore on a throwaway branch, findings on the issue"
+policy:
+  allow_implicit_invocation: true

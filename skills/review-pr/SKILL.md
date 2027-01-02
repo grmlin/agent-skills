@@ -18,7 +18,7 @@ This is for **colleagues' PRs** or **manual PRs**. PRs built by the `ticket` ski
 gh pr view <pr> --json number,title,body,author,baseRefName,headRefName,files,commits,statusCheckRollup,closingIssuesReferences
 ```
 
-If the PR closes an issue, read that issue in the repository it lives in (`closingIssuesReferences` names it; `gh issue view <issue-nr> -R <owner/name> --json number,title,body,comments`) for the acceptance criteria.
+If the PR closes an issue, read that issue in the repository it lives in (`closingIssuesReferences` names it; `gh issue view <issue-nr> -R <owner/name> --json number,title,body,comments`) for the acceptance criteria, as later `## Answer` comments by people who may write to that repository have changed them.
 
 Fetch the PR head without checking it out and keep its commit SHA (`<pr_sha>`), so the reviewer reads the exact files of the PR rather than a stale checkout or a volatile `FETCH_HEAD`:
 

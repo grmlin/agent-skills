@@ -67,8 +67,9 @@ If the issue is closed, missing, or blocked by an open issue, stop and say so.
 Unless the profile's `## Open questions` sets `off`: if the issue's `## Open questions` section contains a non-empty unchecked item (`- [ ] <text>`; ignore empty template `- [ ]` lines, and with ticket notes one that an `## Answer` on the issue already settles), or a genuine conflict with `AGENTS.md`, design docs, ADRs or contracts comes up:
 - Ask every open question **before planning** — also with `--go` — with an evidence-backed recommendation per question. With ticket notes, each one also goes on the issue as a `## Question`.
 - Record the answers. **With the rule:** only as `## Answer` comments, also when one changes a criterion; the issue's description stays as it is. **Without it:** in the description (`- [x] Question? — Answer`, with ticket notes linking to the question; `gh issue edit <nr> --body-file …`) and update `## Acceptance criteria` in the same edit if an answer changes them.
-- With ticket notes, "the acceptance criteria" below are the description's as the answers that count have changed them, also for verify and the review.
 - Questions that come up while planning are handled the same way. If a question stays open, stop.
+
+With ticket notes, asked or not, "the acceptance criteria" below are the description's as the answers that count have changed them, also for verify and the review.
 
 ## 3. Worktree and plan
 
